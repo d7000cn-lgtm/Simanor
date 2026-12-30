@@ -2,194 +2,74 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Simanor</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#181c22">
+<title>Simanor – חמ"ל רמזורים</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
-*{box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:#15171c;color:#eef;font:bold 13px monospace}
-#app{display:grid;grid-template:1fr/1fr 340px;height:100%;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-#mapw{position:relative;min-height:0;min-width:0;overflow:hidden}
-#map{width:100%;height:100%;display:block;image-rendering:pixelated;touch-action:manipulation}
-#hud,#msg{position:absolute;right:6px;left:6px;text-align:center;background:#222831e6;border:3px solid #596273;padding:4px;pointer-events:none}
-#hud{top:6px}#msg{bottom:6px;display:none;background:#8c2630}
-#panel{overflow-y:auto;background:#3a3d45;border:4px solid #1c1e23;box-shadow:inset 0 0 0 3px #696e79;padding:8px;display:flex;flex-direction:column;gap:8px}
-#dash{width:100%;image-rendering:pixelated;background:#2a2c32;border:3px solid #15161a;flex:none}
-.row{display:flex;gap:6px}
-button{flex:1;font:inherit;color:#fff;background:#565c69;border:3px solid #17191d;box-shadow:inset 2px 2px #8b93a3,inset -2px -2px #353944;padding:9px 2px}
-button.on{background:#2f6fb5}
-.lever{flex:1;text-align:center}
-.track{position:relative;height:104px;margin:0 auto 4px;width:52px;background:linear-gradient(90deg,#8a909c,#c4c9d2 30%,#6d727d);border:3px solid #15161a;box-shadow:inset 2px 2px #e6e9ee,inset -3px -3px #444954;touch-action:none}
-.track:before{content:"";position:absolute;left:18px;top:10px;bottom:10px;width:10px;background:#0d0e11;box-shadow:0 0 0 2px #50555f}
-.track:after{content:"";position:absolute;inset:4px;pointer-events:none;background:radial-gradient(#22252b 2px,#eee 3px,#0000 4px) -3px -3px/39px 89px}
-.knob{position:absolute;z-index:1;left:4px;width:38px;height:36px;border:3px solid #15161a;border-radius:10px;box-shadow:inset 4px 4px #fff7,inset -5px -6px #0006,0 6px 0 #0007;transition:top .12s}
-.knob:after{content:"";position:absolute;left:5px;right:5px;top:11px;height:8px;background:repeating-linear-gradient(#0006 0 2px,#fff5 2px 3px)}
-#start{position:fixed;inset:0;background:#000c;display:flex;align-items:center;justify-content:center;padding:16px}
-#start>div{width:min(360px,100%);background:#3a3d45;border:4px solid #7aa8de;padding:16px;text-align:center}
-@media(orientation:portrait){#app{grid-template:44% 1fr/1fr}}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{height:100%;overflow:hidden;background:#101318;color:#eef3f8;font-family:system-ui,Arial,sans-serif}
+.app{height:100vh;height:100dvh;display:flex;flex-direction:column;gap:6px;padding:6px;padding-top:max(6px,env(safe-area-inset-top));padding-bottom:max(6px,env(safe-area-inset-bottom))}
+.map{position:relative;flex:1;min-height:200px;border:3px solid #4a5261;overflow:hidden;background:#3f7d35}
+#map{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;touch-action:manipulation}
+.hud{position:absolute;top:5px;left:5px;right:5px;display:flex;flex-wrap:wrap;gap:4px;pointer-events:none}
+.pill{background:#1b2029e6;border:2px solid #6b778b;padding:2px 7px;font-size:12px;font-weight:700}
+#banner{position:absolute;bottom:5px;left:5px;right:5px;background:#18346cf2;border:2px solid #88c2ff;padding:5px;text-align:center;font-weight:800;font-size:13px;display:none;pointer-events:none}
+.panel{display:flex;flex-direction:column;gap:5px}
+#dash{width:100%;height:auto;aspect-ratio:640/210;touch-action:manipulation;cursor:pointer}
+button{font:700 13px system-ui,Arial,sans-serif;color:#eef3f8;background:#454b57;border:3px solid;border-color:#7b8494 #20242c #20242c #7b8494;padding:7px 4px;cursor:pointer;touch-action:manipulation}
+button.on{background:#2f5f99;border-color:#14283f #9ecaff #9ecaff #14283f}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.grid4.five{grid-template-columns:repeat(5,1fr)}
+.signals{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;background:#3a404b;border:3px solid;border-color:#69727f #1c2027 #1c2027 #69727f;padding:5px}
+.lever{display:flex;align-items:center;justify-content:center;gap:8px;background:#252a33;padding:4px;border:2px solid #15181e}
+.bulb{width:38px;height:38px;border-radius:50%;border:4px solid #11141a;background:var(--c);filter:brightness(.28);padding:0}
+.bulb.lit{filter:none;box-shadow:0 0 12px var(--c)}
+.track{position:relative;width:34px;height:70px;touch-action:none;cursor:pointer}
+.track::before{content:"";position:absolute;left:13px;top:4px;bottom:4px;width:8px;background:#0b0d11;border:1px solid #59616f}
+.knob{position:absolute;left:3px;width:28px;height:28px;border-radius:50%;background:var(--c);border:3px solid #15181e;box-shadow:inset 3px 3px 0 #ffffff55,inset -3px -3px 0 #0004;transition:top .08s;pointer-events:none}
+.overlay{position:fixed;inset:0;background:#090c10e6;display:flex;align-items:center;justify-content:center;padding:14px;z-index:9;overflow:auto}
+.overlay.hidden{display:none}
+.modal{width:min(420px,100%);background:#2a303b;border:4px solid #7aa8de;padding:16px;text-align:center;display:flex;flex-direction:column;gap:10px}
+.modal p{font-size:13px;color:#b7c2d3;line-height:1.5}
+@media (orientation:landscape){
+ .app{flex-direction:row}
+ .panel{width:clamp(280px,38vw,460px);overflow-y:auto}
+}
+@media (orientation:landscape) and (max-height:500px){
+ .bulb{width:30px;height:30px}.track{height:54px}.knob{width:24px;height:24px;left:5px}
+ .lever{gap:3px}button{padding:4px}
+}
 </style>
 </head>
 <body>
-<div id="app">
-<div id="mapw"><canvas id="map"></canvas><div id="hud"></div><div id="msg"></div></div>
-<div id="panel">
-<canvas id="dash" width="240" height="96"></canvas>
-<div class="row" id="dirs"></div>
-<div class="row" id="levers" dir="ltr"></div>
-<div class="row"><button data-blink="yellow">הבהוב צהוב</button><button data-blink="green">הבהוב ירוק</button></div>
-<div class="row"><button id="snd">צליל: פעיל</button><button id="reset">משחק חדש</button></div>
+<div class="app">
+ <div class="map">
+  <canvas id="map"></canvas>
+  <div class="hud"><span class="pill" id="hScore"></span><span class="pill" id="hLevel"></span><span class="pill" id="hCrash"></span><span class="pill" id="hBest"></span><span class="pill" id="hMission"></span></div>
+  <div id="banner"></div>
+ </div>
+ <div class="panel">
+  <canvas id="dash" width="640" height="210"></canvas>
+  <div class="signals" id="signals"></div>
+  <div class="grid4" id="dirs">
+   <button data-dir="N">צפון</button><button data-dir="E">מזרח</button><button data-dir="S">דרום</button><button data-dir="W">מערב</button>
+  </div>
+  <div class="grid4 five">
+   <button id="bBlinkY">הבהוב צהוב</button><button id="bBlinkG">הבהוב ירוק</button><button id="bSound"></button><button id="bNight"></button><button id="bMenu">תפריט</button>
+  </div>
+ </div>
 </div>
-</div>
-<div id="start"><div><h2>בחר סוג צומת</h2><p>לחץ על רמזור במפה או על ידית. אל תיתן לשני הצירים ירוק יחד.</p>
-<div class="row"><button data-mode="junction">צומת</button><button data-mode="roundabout">כיכר</button><button data-mode="interchange">מחלף</button></div></div></div>
-<script>
-const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const map=$('#map'),g=map.getContext('2d'),d=$('#dash').getContext('2d');
-const DIRS=['N','E','S','W'],NAME={N:'צפון',E:'מזרח',S:'דרום',W:'מערב'},OPP={N:'S',S:'N',E:'W',W:'E'};
-const COL={red:'#e5484d',yellow:'#ffc53d',green:'#30c46c'},ORDER=['red','yellow','green'];
-const EMS={police:{name:'ניידת משטרה',body:'#f4f6fa',stripe:'#2456c7',len:17},ambulance:{name:'אמבולנס',body:'#fff',stripe:'#e5484d',len:20},fire:{name:'כבאית',body:'#d62f2f',stripe:'#ffd23f',len:27}};
-let sig,cars,fx,score,crashes,spawn,emsIn,mode=null,active='N',t=0,W=320,H=240,sound=true,ac;
-function beep(f,len=.06){if(!sound)return;try{ac=ac||new AudioContext();ac.resume();const o=ac.createOscillator(),v=ac.createGain();o.type='square';o.frequency.value=f;v.gain.value=.04;o.connect(v).connect(ac.destination);o.start();o.stop(ac.currentTime+len)}catch(e){}}
-function reset(){sig={};DIRS.forEach(k=>sig[k]={c:'NS'.includes(k)?'green':'red',blink:null});cars=[];fx=[];score=crashes=spawn=0;emsIn=10;ui()}
-function setColor(c){for(const k of[active,OPP[active]])sig[k]={c,blink:null};beep(c=='green'?680:c=='yellow'?500:340);ui()}
-const lit=k=>sig[k].blink?(t%1<.5?sig[k].blink:null):sig[k].c;
-function ui(){
-$$('#dirs button').forEach(b=>b.classList.toggle('on',b.dataset.dir==active));
-const s=sig[active];
-$$('.knob').forEach(k=>{const on=!s.blink&&s.c==k.dataset.c;k.style.top=on?'4px':'56px';k.style.background=on?COL[k.dataset.c]:{red:'#7a3b3f',yellow:'#7d6a35',green:'#35684a'}[k.dataset.c]});
-$$('[data-blink]').forEach(b=>b.classList.toggle('on',s.blink==b.dataset.blink));
-}
-DIRS.forEach(k=>{const b=document.createElement('button');b.textContent=NAME[k];b.dataset.dir=k;b.onclick=()=>{active=k;beep(580);ui()};$('#dirs').append(b)});
-ORDER.forEach(c=>{
-const el=document.createElement('div');el.className='lever';
-el.innerHTML=`<div class="track"><div class="knob" data-c="${c}"></div></div>${{red:'אדום',yellow:'צהוב',green:'ירוק'}[c]}`;
-$('#levers').append(el);
-const tr=el.firstChild;let y0=null;
-tr.onpointerdown=e=>{y0=e.clientY;tr.setPointerCapture(e.pointerId)};
-tr.onpointerup=e=>{if(y0===null)return;const dy=e.clientY-y0;y0=null;
- const on=Math.abs(dy)<10?!(sig[active].c==c&&!sig[active].blink):dy<0;
- if(on)setColor(c);else if(sig[active].c==c)setColor(c=='red'?'green':'red')};
-});
-$$('[data-blink]').forEach(b=>b.onclick=()=>{const v=sig[active].blink==b.dataset.blink?null:b.dataset.blink;for(const k of[active,OPP[active]])sig[k].blink=v;beep(720);ui()});
-$('#snd').onclick=e=>{sound=!sound;e.target.textContent='צליל: '+(sound?'פעיל':'כבוי')};
-$('#reset').onclick=()=>{mode=null;$('#start').style.display='flex';reset()};
-$$('[data-mode]').forEach(b=>b.onclick=()=>{reset();mode=b.dataset.mode;$('#start').style.display='none';beep(780,.1)});
-const POST={N:[-30,-40],E:[40,-30],S:[30,40],W:[-40,30]};
-map.onpointerdown=e=>{const r=map.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width-W/2,y=(e.clientY-r.top)*H/r.height-H/2;
-const k=DIRS.find(k=>Math.hypot(x-POST[k][0],y-POST[k][1])<20);
-if(k){active=k;setColor(ORDER[(ORDER.indexOf(sig[k].c)+1)%3])}};
-function pos(c){const o=9+(mode=='roundabout'?15*Math.max(0,1-Math.abs(c.p)/44):0),p=c.p;
-return{N:[-o,p],S:[o,-p],E:[-p,-o],W:[p,o]}[c.dir]}
-const reach=()=>Math.max(W,H)/2+30;
-function update(dt){
-if((spawn-=dt)<=0){
- spawn=.9+Math.random();emsIn-=spawn;
- const dir=DIRS[Math.random()*4|0],type=emsIn<=0?Object.keys(EMS)[Math.random()*3|0]:null;
- if(!cars.some(c=>c.dir==dir&&c.p<-reach()+35)){
-  const e=EMS[type];if(e){emsIn=14;beep(940,.2)}
-  cars.push({dir,type,p:-reach(),v:e?75:55,len:e?e.len:16,body:e?e.body:['#e8833a','#3b91d6','#9b62c9','#f2cc34','#46b87a'][Math.random()*5|0]});
- }
-}
-for(const c of cars){
- const s=sig[c.dir];let v=c.v*(s.blink=='yellow'&&Math.abs(c.p)<70?.45:1),n=c.p+v*dt;
- const go=s.blink||s.c=='green';
- if(!go&&c.p<=-42&&n>-42)n=c.p;
- if(cars.some(o=>o!==c&&o.dir==c.dir&&o.p>c.p&&o.p-n<(o.len+c.len)/2+4))n=c.p;
- c.stop=n==c.p;c.p=n;
- if(!c.done&&c.p>30){c.done=true;score+=c.type?35:10;if(c.type)beep(1040,.12)}
-}
-if(mode!='interchange')for(const a of cars)for(const b of cars){
- if(a.dead||b.dead||!'NS'.includes(a.dir)||!'EW'.includes(b.dir))continue;
- const[ax,ay]=pos(a),[bx,by]=pos(b);
- if(Math.abs(ax-bx)<(10+b.len)/2&&Math.abs(ay-by)<(a.len+10)/2){a.dead=b.dead=true;crashes++;score=Math.max(0,score-25);beep(130,.3);
-  for(let i=0;i<24;i++)fx.push({x:ax,y:by,vx:Math.random()*80-40,vy:Math.random()*80-40,l:.4+Math.random()*.5})}
-}
-cars=cars.filter(c=>!c.dead&&c.p<reach());
-fx.forEach(f=>{f.x+=f.vx*dt;f.y+=f.vy*dt;f.l-=dt});fx=fx.filter(f=>f.l>0);
-}
-const R=(c,x,y,w,h,q=g)=>{q.fillStyle=c;q.fillRect(Math.round(x),Math.round(y),w,h)};
-function house(x,y,i){const w=['#d9b48a','#c9ccd4','#e0c36a','#b7d0c0'][i%4],r=[['#a8433a','#c25548'],['#3f5f8a','#4d73a6'],['#6b4a3a','#85604b']][i%3];
-R('#0004',x+5,y+8,32,28);R('#222',x-1,y+11,32,22);R(w,x,y+12,30,20);R('#0002',x+22,y+12,8,20);
-R('#7a3b2b',x+21,y-2,5,9);R('#333',x+20,y-3,7,2);
-for(let k=0;k<14;k+=2){R(r[k%4?0:1],x-2+k/2,y+12-k,34-k,2)}
-for(const u of[3,21]){R('#eee',x+u-1,y+15,8,8);R('#4f86bd',x+u,y+16,6,6);R('#bfe3ff',x+u,y+16,3,2);R('#eee',x+u+2,y+16,1,6);R(['#e5484d','#ffc53d'][i%2],x+u,y+24,6,2)}
-R('#6b4326',x+12,y+22,7,10);R('#ffd23f',x+17,y+27,1,2);R('#c9c2ae',x+12,y+32,7,4)}
-function tree(x,y){R('#0004',x+2,y+10,14,5);R('#6b4a2b',x+5,y+8,3,6);R('#1f4a25',x-1,y,15,10);R('#1f4a25',x+2,y-4,9,17);
-R('#2f7a37',x,y+1,13,7);R('#2f7a37',x+3,y-3,7,13);R('#55a04a',x+2,y-1,6,5);R('#8ccc63',x+4,y-2,3,2);R('#8ccc63',x+1,y+2,2,2)}
-function car(c){const[x,y]=pos(c),v='NS'.includes(c.dir),front={N:1,S:-1,E:-1,W:1}[c.dir];
-g.save();g.translate(Math.round(x),Math.round(y));if(!v)g.rotate(-Math.PI/2);
-const h=c.len;
-R('#0005',-4,-h/2+3,12,h);for(const u of[-h/2+2,h/2-6]){R('#000',-7,u,2,4);R('#000',5,u,2,4)}R('#000',-7,front*(h/2-7),14,1);R('#15161a',-6,-h/2,12,h);R(c.body,-5,-h/2+1,10,h-2);
-R('#fff5',-4,-h/2+2,1,h-4);R('#0003',3,-h/2+1,2,h-2);R('#2b4a66',-4,front>0?-h/2+3:h/2-6,8,3);R('#e33',-4,front>0?-h/2+1:h/2-2,2,1);R('#e33',2,front>0?-h/2+1:h/2-2,2,1);
-if(c.type)R(EMS[c.type].stripe,-5,-1,10,3);
-R('#8fd0ee',-4,front>0?h/2-7:-h/2+3,8,4);
-R('#fff3a0',-4,front>0?h/2-2:-h/2+1,2,1);R('#fff3a0',2,front>0?h/2-2:-h/2+1,2,1);
-if(c.type=='ambulance'){R('#e5484d',-1,-7,3,7);R('#e5484d',-3,-5,7,3)}
-if(c.type=='fire')for(let i=-10;i<7;i+=3)R('#cfd3da',-3,i,6,1);
-if(c.type){const b=t*6%2<1;R(b?'#f33':'#28f',-4,2,4,3);R(b?'#28f':'#f33',0,2,4,3)}
-g.restore()}
-function render(){
-const cx=W/2|0,cy=H/2|0,S=reach();
-R('#5a9e48',0,0,W,H);
-for(let i=0;i<W*H/150;i++)R(i%2?'#69b052':'#4d8c3e',i*73%W,i*151%H,2,1);
-g.save();g.translate(cx,cy);
-for(let i=0,x=-S;x<S;x+=44)for(let y=-S;y<S;y+=44,i++){
- if(Math.abs(x+15)<58||Math.abs(y+15)<58)continue;
- if(i%3){house(x,y,i)}else{tree(x,y);tree(x+17,y+12)}}
-const road=v=>{const r=(c,a,b,w,h)=>v?R(c,b,a,h,w):R(c,a,b,w,h);
- r('#b9bcc2',-S,-25,2*S,50);r('#474b53',-S,-20,2*S,40);
- for(let a=-S;a<S;a+=16)if(Math.abs(a)>34)r('#e9e4c9',a,-1,8,2);for(let a=-S;a<S;a+=7){r('#575c66',a,(a*7&31)-18,2,1);r('#8d9199',a,-25,1,5);r('#8d9199',a,20,1,5)}};
-for(let i=0;i<60;i++){const x=i*97%(2*S)-S,y=i*59%(2*S)-S;R(['#fff','#ffd23f','#ff8fab'][i%3],x,y,2,2)}
-road(false);
-const cross=c=>'EW'.includes(c.dir);
-if(mode=='interchange'){cars.filter(cross).forEach(car);R('#0006',-20,-26,50,58)}
-road(true);
-if(mode=='interchange'){R('#d5d8dd',-25,-34,4,68);R('#d5d8dd',21,-34,4,68)}
-if(mode=='junction')for(let i=-16;i<18;i+=7){R('#eee',i,-33,3,8);R('#eee',i,25,3,8);R('#eee',-33,i,8,3);R('#eee',25,i,8,3)}
-if(mode=='roundabout'){for(const[c,r]of[['#474b53',34],['#ddd',14],['#5a9e48',11]])for(let y=-r;y<r;y+=2){const w=Math.sqrt(r*r-y*y)|0;R(c,-w,y,w*2,2)}tree(-6,-7)}
-cars.filter(c=>mode!='interchange'||!cross(c)).forEach(car);
-R('#eee',-19,-44,18,3);R('#eee',1,41,18,3);R('#eee',41,-19,3,18);R('#eee',-44,1,3,18);
-for(const[x,y]of[[-30,-80],[30,80],[80,-30],[-80,30]]){R('#0004',x,y+2,12,3);R('#333842',x-1,y-12,3,15);R('#ffe58a',x-3,y-16,7,5)}
-for(const k of DIRS){const[x,y]=POST[k];R('#0005',x-2,y+13,14,4);
- if(k==active)R('#7bd0ff',x-8,y-15,16,30);
- R('#17191d',x-6,y-13,12,26);
- ORDER.forEach((c,i)=>R(lit(k)==c?COL[c]:'#3b3f47',x-3,y-11+i*8,6,6))}
-fx.forEach(f=>R(f.l>.6?'#ffd166':'#777d88',f.x,f.y,3,3));
-g.restore()}
-function gauge(x,y,r,v,label){
-const disc=(c,r)=>{d.fillStyle=c;d.beginPath();d.arc(x,y,r,0,7);d.fill()};
-disc('#15161a',r+3);disc('#9aa0ad',r+1);disc('#4a4e58',r-1);
-for(let i=0;i<=10;i++){const a=2.36+i*.471;R(i>7?'#ff5a4d':i<4?'#5fd06a':'#eee',x+Math.cos(a)*(r-4),y+Math.sin(a)*(r-4),2,2,d)}
-const a=2.36+Math.min(1,v)*4.71;
-for(let i=-3;i<r-5;i++)R('#ff6a2b',x+Math.cos(a)*i,y+Math.sin(a)*i,2,2,d);
-disc('#15161a',3);
-d.fillStyle='#fff';d.font='bold 8px monospace';d.textAlign='center';d.fillText(label,x,y+r-4)}
-function dash(){
-d.clearRect(0,0,240,96);
-const stopped=cars.filter(c=>c.stop),speed=cars.length?cars.reduce((s,c)=>s+(c.stop?0:c.v),0)/cars.length:0;
-gauge(33,60,27,stopped.filter(c=>c.dir==active).length/6,'נתיב');
-gauge(207,60,27,score%500/500,'ניקוד');
-[['N','צ-ד',92],['E','מז-מע',148]].forEach(([k,label,x])=>{
-if(k==active||OPP[k]==active)R('#7bd0ff',x-18,3,36,90,d);
-R('#15161a',x-16,5,32,86,d);R('#5b616d',x-14,7,28,82,d);R('#23262d',x-12,9,24,66,d);
-ORDER.forEach((c,i)=>{const y=21+i*21,on=lit(k)==c;
-const disc=(f,r)=>{d.fillStyle=f;d.beginPath();d.arc(x,y,r,0,7);d.fill()};
-if(on)disc(COL[c]+'55',13);disc('#0d0e11',10);disc(on?COL[c]:'#3b3f47',8);if(on)R('#fffc',x-5,y-5,3,3,d)});
-d.fillStyle='#fff';d.font='bold 8px monospace';d.textAlign='center';d.fillText(label,x,85)});
-d.fillStyle='#fff';d.fillText('תאונות '+crashes,207,18);
-for(const[x,on,c]of[[13,sound,'#4f8fe0'],[53,!cars.some(c=>c.type),'#3be06a']]){R('#15161a',x-7,11,14,14,d);R(on?c:'#e5484d',x-5,13,10,10,d);R('#fff8',x-3,15,3,3,d)}
-}
-function resize(){const r=$('#mapw').getBoundingClientRect(),s=Math.max(1,Math.min(r.width,r.height)/230);W=map.width=Math.round(r.width/s);H=map.height=Math.round(r.height/s)}
-new ResizeObserver(resize).observe($('#mapw'));
-let last=0;
-function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;t+=dt*2;
-if(mode)update(dt);
-render();dash();
-$('#hud').textContent=`ניקוד: ${score}  |  תאונות: ${crashes}`;
-const e=cars.find(c=>c.type&&!c.done);
-$('#msg').style.display=e?'block':'none';
-if(e)$('#msg').textContent=`${EMS[e.type].name} מגיעה מ${NAME[e.dir]}! תן ירוק`;
-requestAnimationFrame(loop)}
-resize();reset();requestAnimationFrame(loop);
-</script>
+<div class="overlay" id="menu"><div class="modal">
+ <h2 id="title">Simanor</h2>
+ <p id="msg">נהלו את הרמזורים ושמרו על תנועה זורמת. 5 תאונות – והמשמרת נגמרת.<br>צפון↔דרום ומזרח↔מערב מסונכרנים. רכבי חירום צריכים לעבור מהר!</p>
+ <button data-mode="junction">צומת – קלאסי</button>
+ <button data-mode="roundabout">כיכר – נותנים זכות קדימה לתנועה בכיכר</button>
+ <button data-mode="interchange">מחלף – הנתיב הפנימי צפון/דרום עובר על גשר</button>
+ <button id="bResume" hidden>המשך משחק</button>
+</div></div>
+<script src="game.js"></script>
 </body>
 </html>

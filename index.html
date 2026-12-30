@@ -1,0 +1,980 @@
+```html
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#181c22" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>חמ"ל רמזורים • TheoTown</title>
+  <style>
+    :root {
+      --bg: #101318;
+      --panel: #1f242d;
+      --panel-dark: #14181f;
+      --border: #434d5e;
+      --text: #eef3f8;
+      --muted: #9aa7b8;
+      --red: #e03a3e;
+      --yellow: #f2b705;
+      --green: #24b463;
+      --accent: #68b0ff;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Inter", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+    }
+
+    .app {
+      width: 100%;
+      height: 100dvh;
+      display: grid;
+      grid-template-columns: minmax(0, 72fr) minmax(260px, 28fr);
+      gap: 8px;
+      padding: 8px;
+    }
+
+    .map-wrap {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      border: 3px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: #1b3822;
+      box-shadow: inset 0 0 0 2px #0b0e12;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      pointer-events: none;
+    }
+
+    .hud-top {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      left: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: space-between;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .pill {
+      background: rgba(18, 22, 28, 0.9);
+      border: 2px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .alert-banner {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      left: 8px;
+      background: rgba(24, 52, 108, 0.95);
+      border: 2px solid #88c2ff;
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 13px;
+      font-weight: 800;
+      display: none;
+      text-align: center;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .alert-banner.show {
+      display: block;
+    }
+
+    .panel {
+      position: relative;
+      z-index: 3;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: var(--panel);
+      border: 3px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      overflow-y: auto;
+    }
+
+    .box {
+      background: var(--panel-dark);
+      border: 2px solid #2f3846;
+      border-radius: 6px;
+      padding: 8px;
+    }
+
+    .box-title {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--muted);
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .row-btns {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+    }
+
+    .row-btns.three { grid-template-columns: repeat(3, 1fr); }
+    .row-btns.two { grid-template-columns: repeat(2, 1fr); }
+
+    button {
+      background: #2a323e;
+      color: var(--text);
+      border: 2px solid #556275;
+      border-radius: 6px;
+      padding: 8px 4px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+      box-shadow: 0 2px 0 #0c0f14;
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    button.active {
+      background: #355885;
+      border-color: #9ecaff;
+    }
+
+    .control-area {
+      display: grid;
+      grid-template-columns: 54px 1fr;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .mini-light {
+      background: #0d1014;
+      border: 2px solid #4d5869;
+      border-radius: 14px;
+      padding: 6px 4px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-around;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .bulb {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #232830;
+      border: 2px solid #090b0e;
+      box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.75);
+    }
+
+    .bulb.red.on { background: var(--red); box-shadow: 0 0 10px var(--red); }
+    .bulb.yellow.on { background: var(--yellow); box-shadow: 0 0 10px var(--yellow); }
+    .bulb.green.on { background: var(--green); box-shadow: 0 0 10px var(--green); }
+
+    .levers {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .lever-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      background: #171c23;
+      border: 1px solid #303948;
+      border-radius: 6px;
+      padding: 6px 2px;
+    }
+
+    .track {
+      position: relative;
+      width: 14px;
+      height: 92px;
+      background: #0a0d10;
+      border: 2px solid #444f61;
+      border-radius: 8px;
+      touch-action: none;
+      cursor: pointer;
+    }
+
+    .knob {
+      position: absolute;
+      left: 50%;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      border: 3px solid #e9eff6;
+      box-shadow: 0 3px 6px rgba(0, 0, 0, 0.7);
+      pointer-events: none;
+    }
+
+    .knob.red { background: radial-gradient(circle at 35% 30%, #ff9396, var(--red)); }
+    .knob.yellow { background: radial-gradient(circle at 35% 30%, #ffea8a, var(--yellow)); }
+    .knob.green { background: radial-gradient(circle at 35% 30%, #86f5b4, var(--green)); }
+
+    .gauges {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      align-items: center;
+    }
+
+    .gauge-card {
+      background: #171c23;
+      border: 1px solid #303948;
+      border-radius: 6px;
+      padding: 6px;
+      text-align: center;
+    }
+
+    .gauge-card canvas {
+      width: 100%;
+      height: 54px;
+      pointer-events: none;
+    }
+
+    .gauge-label {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(9, 12, 16, 0.9);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 40;
+    }
+
+    .overlay.hidden { display: none; }
+
+    .modal {
+      width: min(420px, 100%);
+      background: var(--panel);
+      border: 3px solid #7aa8de;
+      border-radius: 10px;
+      padding: 18px;
+      text-align: center;
+    }
+
+    @media (max-aspect-ratio: 1/1) and (max-width: 760px) {
+      .app {
+        grid-template-columns: 1fr;
+        grid-template-rows: 42dvh minmax(0, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="map-wrap">
+      <canvas id="gameCanvas"></canvas>
+      <div class="hud-top">
+        <div class="pill" id="hudMode">מצב: צומת</div>
+        <div class="pill" id="hudScore">ניקוד: 0</div>
+        <div class="pill" id="hudCrash">תאונות: 0</div>
+      </div>
+      <div class="alert-banner" id="policeBanner">🚨 ניידת משטרה מתקרבת! פנה לה נתיב!</div>
+    </div>
+
+    <aside class="panel">
+      <div class="box">
+        <div class="box-title">
+          <span>בורר רמזורים בצומת</span>
+          <span id="activeDirLabel">צפון</span>
+        </div>
+        <div class="row-btns" id="dirButtons">
+          <button type="button" data-dir="N" class="active">צפון</button>
+          <button type="button" data-dir="E">מזרח</button>
+          <button type="button" data-dir="S">דרום</button>
+          <button type="button" data-dir="W">מערב</button>
+        </div>
+      </div>
+
+      <div class="box">
+        <div class="box-title">
+          <span>ידיות מכניות • סנכרון צירים</span>
+          <span id="signalStateText">אדום</span>
+        </div>
+        <div class="control-area">
+          <div class="mini-light">
+            <div class="bulb red" id="bulbRed"></div>
+            <div class="bulb yellow" id="bulbYellow"></div>
+            <div class="bulb green" id="bulbGreen"></div>
+          </div>
+          <div class="levers">
+            <div class="lever-col">
+              <div class="track" data-color="red">
+                <div class="knob red" id="knobRed"></div>
+              </div>
+              <span>אדום</span>
+            </div>
+            <div class="lever-col">
+              <div class="track" data-color="yellow">
+                <div class="knob yellow" id="knobYellow"></div>
+              </div>
+              <span>צהוב</span>
+            </div>
+            <div class="lever-col">
+              <div class="track" data-color="green">
+                <div class="knob green" id="knobGreen"></div>
+              </div>
+              <span>ירוק</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="box">
+        <div class="box-title"><span>מצבי הבהוב</span></div>
+        <div class="row-btns two">
+          <button type="button" id="btnBlinkYellow">הבהוב צהוב</button>
+          <button type="button" id="btnBlinkGreen">הבהוב ירוק</button>
+        </div>
+      </div>
+
+      <div class="box">
+        <div class="box-title"><span>מדי עומס אנלוגיים</span></div>
+        <div class="gauges">
+          <div class="gauge-card">
+            <canvas id="gaugeLane"></canvas>
+            <div class="gauge-label" id="gaugeLaneText">נתיב: 0%</div>
+          </div>
+          <div class="gauge-card">
+            <canvas id="gaugeJunction"></canvas>
+            <div class="gauge-label" id="gaugeJunctionText">צומת: 0%</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="box">
+        <div class="row-btns two">
+          <button type="button" id="btnSound">סאונד: פעיל</button>
+          <button type="button" id="btnReset">החלף מצב / איפוס</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="overlay" id="startOverlay">
+    <div class="modal">
+      <h2 style="margin:0 0 8px;">בחר סוג צומת (ננעל למשחק)</h2>
+      <p style="margin:0 0 14px; color:var(--muted); font-size:13px;">
+        צפון↔דרום ומזרח↔מערב מסונכרנים אוטומטית. העברה לירוק מכבה אדום וצהוב.
+      </p>
+      <div class="row-btns three">
+        <button type="button" data-mode="junction">צומת</button>
+        <button type="button" data-mode="roundabout">כיכר</button>
+        <button type="button" data-mode="interchange">מחלף</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // רישום Manifest דינמי להתקנה כ-PWA במובייל
+    try {
+      const manifest = {
+        name: 'חמ"ל רמזורים • TheoTown',
+        short_name: 'רמזורים',
+        display: 'standalone',
+        background_color: '#101318',
+        theme_color: '#181c22'
+      };
+      const mLink = document.createElement('link');
+      mLink.rel = 'manifest';
+      mLink.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/json' }));
+      document.head.appendChild(mLink);
+    } catch (_) {}
+
+    const DIRS = ['N', 'E', 'S', 'W'];
+    const OPPOSITE_DIR = { N: 'S', S: 'N', E: 'W', W: 'E' };
+    const DIR_NAMES = { N: 'צפון', E: 'מזרח', S: 'דרום', W: 'מערב' };
+    const DIR_SHORT = { N: 'צ', E: 'מ', S: 'ד', W: 'מע' };
+    const MODE_NAMES = { junction: 'צומת', roundabout: 'כיכר', interchange: 'מחלף' };
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // באפר פיקסל-ארט פנימי ברזולוציה נמוכה להגדלה חדה
+    const pixelBuf = document.createElement('canvas');
+    pixelBuf.width = 320;
+    pixelBuf.height = 240;
+    const pctx = pixelBuf.getContext('2d');
+    pctx.imageSmoothingEnabled = false;
+
+    const state = {
+      started: false,
+      mode: 'junction',
+      activeDir: 'N',
+      score: 0,
+      crashes: 0,
+      sound: true,
+      policeActive: false,
+      policeDir: 'N',
+      policeTimer: 0,
+      nextPoliceIn: 13,
+      signals: {
+        N: { red: true, yellow: false, green: false, blink: null },
+        E: { red: true, yellow: false, green: false, blink: null },
+        S: { red: true, yellow: false, green: false, blink: null },
+        W: { red: true, yellow: false, green: false, blink: null }
+      },
+      cars: [],
+      sparks: [],
+      smoke: [],
+      cooldowns: {},
+      blinkClock: 0,
+      spawnClock: 0
+    };
+
+    let audioCtx = null;
+    function beep(freq = 520, dur = 0.06, type = 'square') {
+      if (!state.sound) return;
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = type;
+        o.frequency.value = freq;
+        g.gain.value = 0.05;
+        o.connect(g);
+        g.connect(audioCtx.destination);
+        o.start();
+        o.stop(audioCtx.currentTime + dur);
+      } catch (_) {}
+    }
+
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(240, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(240, Math.floor(rect.height * dpr));
+      ctx.imageSmoothingEnabled = false;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function drawAnalogGauge(el, pct, color) {
+      const gctx = el.getContext('2d');
+      const w = el.width = 140;
+      const h = el.height = 68;
+      gctx.clearRect(0, 0, w, h);
+      const cx = w / 2;
+      const cy = h - 8;
+      const r = 46;
+
+      gctx.strokeStyle = '#2e3847';
+      gctx.lineWidth = 8;
+      gctx.beginPath();
+      gctx.arc(cx, cy, r, Math.PI, 0);
+      gctx.stroke();
+
+      gctx.strokeStyle = color;
+      gctx.lineWidth = 8;
+      gctx.beginPath();
+      gctx.arc(cx, cy, r, Math.PI, Math.PI + (Math.PI * Math.min(1, Math.max(0, pct))));
+      gctx.stroke();
+
+      const angle = Math.PI + Math.PI * Math.min(1, Math.max(0, pct));
+      gctx.strokeStyle = '#f3f7fc';
+      gctx.lineWidth = 2.5;
+      gctx.beginPath();
+      gctx.moveTo(cx, cy);
+      gctx.lineTo(cx + Math.cos(angle) * (r - 6), cy + Math.sin(angle) * (r - 6));
+      gctx.stroke();
+    }
+
+    function syncUI() {
+      const s = state.signals[state.activeDir];
+      document.getElementById('activeDirLabel').textContent = DIR_NAMES[state.activeDir];
+      document.querySelectorAll('#dirButtons button').forEach(b => {
+        b.classList.toggle('active', b.dataset.dir === state.activeDir);
+      });
+
+      const blinkPhase = (state.blinkClock % 1) < 0.5;
+      const redOn = s.red && !s.blink;
+      const yellowOn = (s.yellow && !s.blink) || (s.blink === 'yellow' && blinkPhase);
+      const greenOn = (s.green && !s.blink) || (s.blink === 'green' && blinkPhase);
+
+      document.getElementById('bulbRed').classList.toggle('on', redOn);
+      document.getElementById('bulbYellow').classList.toggle('on', yellowOn);
+      document.getElementById('bulbGreen').classList.toggle('on', greenOn);
+
+      const pos = (on) => (on ? '20%' : '82%');
+      document.getElementById('knobRed').style.top = pos(s.red);
+      document.getElementById('knobYellow').style.top = pos(s.yellow);
+      document.getElementById('knobGreen').style.top = pos(s.green);
+
+      document.getElementById('btnBlinkYellow').classList.toggle('active', s.blink === 'yellow');
+      document.getElementById('btnBlinkGreen').classList.toggle('active', s.blink === 'green');
+
+      const labels = [];
+      if (s.blink === 'yellow') labels.push('הבהוב צהוב');
+      else if (s.blink === 'green') labels.push('הבהוב ירוק');
+      else {
+        if (s.red) labels.push('אדום');
+        if (s.yellow) labels.push('צהוב');
+        if (s.green) labels.push('ירוק');
+      }
+      document.getElementById('signalStateText').textContent = labels.join('+') || 'כבוי';
+
+      const queuedLane = state.cars.filter(c => c.dir === state.activeDir && c.stopped).length;
+      const lanePct = Math.min(1, queuedLane / 5);
+      const juncPct = Math.min(1, state.cars.filter(c => c.stopped).length / 12);
+
+      document.getElementById('gaugeLaneText').textContent = `נתיב: ${Math.round(lanePct * 100)}%`;
+      document.getElementById('gaugeJunctionText').textContent = `צומת: ${Math.round(juncPct * 100)}%`;
+      drawAnalogGauge(document.getElementById('gaugeLane'), lanePct, lanePct > 0.65 ? '#e03a3e' : '#f2b705');
+      drawAnalogGauge(document.getElementById('gaugeJunction'), juncPct, juncPct > 0.65 ? '#e03a3e' : '#24b463');
+
+      document.getElementById('hudMode').textContent = 'מצב: ' + MODE_NAMES[state.mode];
+      document.getElementById('hudScore').textContent = 'ניקוד: ' + state.score;
+      document.getElementById('hudCrash').textContent = 'תאונות: ' + state.crashes;
+
+      const banner = document.getElementById('policeBanner');
+      banner.classList.toggle('show', state.policeActive);
+      if (state.policeActive) {
+        banner.textContent = `🚨 ניידת משטרה מגיעה מכיוון ${DIR_NAMES[state.policeDir]}! פנה לה נתיב!`;
+      }
+    }
+
+    // סנכרון צירים נגדיים (N<->S, E<->W) ונעילה אוטומטית בירוק
+    function applyLeverInterlock(color, nextVal) {
+      const opp = OPPOSITE_DIR[state.activeDir];
+      for (const dir of [state.activeDir, opp]) {
+        const s = state.signals[dir];
+        s.blink = null;
+        s[color] = nextVal;
+        if (color === 'green' && nextVal) {
+          s.red = false;
+          s.yellow = false;
+        } else if ((color === 'red' || color === 'yellow') && nextVal) {
+          s.green = false;
+        }
+      }
+      beep(color === 'green' ? 680 : color === 'yellow' ? 500 : 340, 0.05);
+      syncUI();
+    }
+
+    function applyBlinkInterlock(blinkMode) {
+      const opp = OPPOSITE_DIR[state.activeDir];
+      const current = state.signals[state.activeDir].blink;
+      const nextBlink = current === blinkMode ? null : blinkMode;
+      state.signals[state.activeDir].blink = nextBlink;
+      state.signals[opp].blink = nextBlink;
+      beep(blinkMode === 'green' ? 720 : 460, 0.06);
+      syncUI();
+    }
+
+    let activeDrag = null;
+    document.querySelectorAll('.track').forEach(track => {
+      const color = track.dataset.color;
+      const applyY = (clientY) => {
+        const r = track.getBoundingClientRect();
+        const ratio = (clientY - r.top) / r.height;
+        applyLeverInterlock(color, ratio < 0.5);
+      };
+
+      track.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        activeDrag = { track, color };
+        applyY(e.clientY);
+      });
+
+      track.addEventListener('click', (e) => {
+        const s = state.signals[state.activeDir];
+        const r = track.getBoundingClientRect();
+        const ratio = (e.clientY - r.top) / r.height;
+        if (Math.abs(ratio - 0.5) < 0.12) {
+          applyLeverInterlock(color, !s[color]);
+        }
+      });
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!activeDrag) return;
+      const r = activeDrag.track.getBoundingClientRect();
+      const ratio = (e.clientY - r.top) / r.height;
+      applyLeverInterlock(activeDrag.color, ratio < 0.5);
+    });
+    window.addEventListener('pointerup', () => { activeDrag = null; });
+    window.addEventListener('pointercancel', () => { activeDrag = null; });
+
+    document.querySelectorAll('#dirButtons button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.activeDir = btn.dataset.dir;
+        beep(580, 0.04);
+        syncUI();
+      });
+    });
+
+    document.getElementById('btnBlinkYellow').addEventListener('click', () => applyBlinkInterlock('yellow'));
+    document.getElementById('btnBlinkGreen').addEventListener('click', () => applyBlinkInterlock('green'));
+
+    document.getElementById('btnSound').addEventListener('click', (e) => {
+      state.sound = !state.sound;
+      e.target.textContent = 'סאונד: ' + (state.sound ? 'פעיל' : 'כבוי');
+    });
+
+    document.getElementById('btnReset').addEventListener('click', () => {
+      state.started = false;
+      state.cars = [];
+      state.sparks = [];
+      state.smoke = [];
+      state.score = 0;
+      state.crashes = 0;
+      state.policeActive = false;
+      document.getElementById('startOverlay').classList.remove('hidden');
+      syncUI();
+    });
+
+    document.querySelectorAll('#startOverlay button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.mode = btn.dataset.mode;
+        state.started = true;
+        state.signals.N = { red: false, yellow: false, green: true, blink: null };
+        state.signals.S = { red: false, yellow: false, green: true, blink: null };
+        state.signals.E = { red: true, yellow: false, green: false, blink: null };
+        state.signals.W = { red: true, yellow: false, green: false, blink: null };
+        document.getElementById('startOverlay').classList.add('hidden');
+        beep(780, 0.08);
+        syncUI();
+      });
+    });
+
+    function canPass(dir) {
+      const s = state.signals[dir];
+      if (s.blink === 'green') return true;
+      if (s.blink === 'yellow') return false;
+      return s.green;
+    }
+
+    function spawnCar() {
+      const dir = DIRS[Math.floor(Math.random() * DIRS.length)];
+      const isPolice = !state.policeActive && state.nextPoliceIn <= 0;
+      if (isPolice) {
+        state.policeActive = true;
+        state.policeDir = dir;
+        state.policeTimer = 11;
+        state.nextPoliceIn = 18 + Math.random() * 9;
+        beep(940, 0.14, 'sawtooth');
+      }
+      const start = -195;
+      const pos = {
+        N: { x: 16, y: start, vx: 0, vy: 1 },
+        S: { x: -16, y: -start, vx: 0, vy: -1 },
+        E: { x: start, y: -16, vx: 1, vy: 0 },
+        W: { x: -start, y: 16, vx: -1, vy: 0 }
+      }[dir];
+
+      state.cars.push({
+        dir,
+        x: pos.x,
+        y: pos.y,
+        vx: pos.vx,
+        vy: pos.vy,
+        speed: isPolice ? 88 : 62,
+        police: isPolice,
+        color: isPolice ? '#f8fafc' : ['#e67e22', '#3498db', '#9b59b6', '#f1c40f'][Math.floor(Math.random() * 4)],
+        stopped: false,
+        passed: false
+      });
+    }
+
+    function update(dt) {
+      state.blinkClock += dt * 2.2;
+      if (!state.started) return;
+
+      state.spawnClock -= dt;
+      if (state.policeActive) {
+        state.policeTimer -= dt;
+        if (state.policeTimer <= 0) state.policeActive = false;
+      } else {
+        state.nextPoliceIn -= dt;
+      }
+
+      if (state.spawnClock <= 0) {
+        spawnCar();
+        state.spawnClock = 1.3 + Math.random() * 1.0;
+      }
+
+      const stopLine = 48;
+      for (const c of state.cars) {
+        const dist = Math.hypot(c.x, c.y);
+        let shouldStop = false;
+
+        if (!c.passed && dist > stopLine && dist < stopLine + 18) {
+          if (!canPass(c.dir)) shouldStop = true;
+        }
+
+        for (const other of state.cars) {
+          if (other === c || other.dir !== c.dir) continue;
+          const d = (other.x - c.x) * c.vx + (other.y - c.y) * c.vy;
+          if (d > 0 && d < 24) shouldStop = true;
+        }
+
+        c.stopped = shouldStop;
+        if (!shouldStop) {
+          c.x += c.vx * c.speed * dt;
+          c.y += c.vy * c.speed * dt;
+        }
+
+        if (!c.passed && dist < 16) {
+          c.passed = true;
+          state.score += c.police ? 35 : 10;
+          if (c.police) {
+            state.policeActive = false;
+            beep(1040, 0.12);
+          }
+        }
+      }
+
+      for (let i = 0; i < state.cars.length; i++) {
+        for (let j = i + 1; j < state.cars.length; j++) {
+          const a = state.cars[i], b = state.cars[j];
+          if (a.dir === b.dir) continue;
+          if (Math.hypot(a.x - b.x, a.y - b.y) < 15) {
+            const key = [a.dir, b.dir].sort().join('-');
+            if (!state.cooldowns[key] || state.cooldowns[key] <= 0) {
+              state.crashes++;
+              state.score = Math.max(0, state.score - 25);
+              state.cooldowns[key] = 2.0;
+              beep(150, 0.22, 'sawtooth');
+              const mx = (a.x + b.x) / 2;
+              const my = (a.y + b.y) / 2;
+              for (let k = 0; k < 12; k++) {
+                state.sparks.push({ x: mx, y: my, vx: (Math.random() - 0.5) * 120, vy: (Math.random() - 0.5) * 120, life: 0.45 });
+                state.smoke.push({ x: mx, y: my, vy: -18 - Math.random() * 14, r: 4 + Math.random() * 5, life: 0.9 });
+              }
+            }
+          }
+        }
+      }
+
+      for (const k in state.cooldowns) state.cooldowns[k] -= dt;
+      state.cars = state.cars.filter(c => Math.hypot(c.x, c.y) < 250);
+      state.sparks.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; });
+      state.sparks = state.sparks.filter(p => p.life > 0);
+      state.smoke.forEach(s => { s.y += s.vy * dt; s.r += 4 * dt; s.life -= dt; });
+      state.smoke = state.smoke.filter(s => s.life > 0);
+      syncUI();
+    }
+
+    function drawPixelSignal(postX, postY, headX, headY, dir) {
+      const s = state.signals[dir];
+      const blinkPhase = (state.blinkClock % 1) < 0.5;
+      const red = s.red && !s.blink;
+      const yel = (s.yellow && !s.blink) || (s.blink === 'yellow' && blinkPhase);
+      const grn = (s.green && !s.blink) || (s.blink === 'green' && blinkPhase);
+
+      pctx.save();
+      // זרוע עמוד על המדרכה
+      pctx.strokeStyle = '#6c7787';
+      pctx.lineWidth = 3;
+      pctx.beginPath();
+      pctx.moveTo(postX, postY);
+      pctx.lineTo(headX, headY);
+      pctx.stroke();
+
+      pctx.translate(headX, headY);
+      // גוף רמזור מפוקסל עם מסגרת הדגשה לכיוון הנבחר
+      pctx.fillStyle = '#15191f';
+      pctx.strokeStyle = state.activeDir === dir ? '#7bc0ff' : '#090b0d';
+      pctx.lineWidth = state.activeDir === dir ? 2 : 1;
+      pctx.fillRect(-6, -15, 12, 30);
+      pctx.strokeRect(-6, -15, 12, 30);
+
+      // סוככי הצללה
+      pctx.fillStyle = '#2d3540';
+      pctx.fillRect(-7, -12, 3, 2);
+      pctx.fillRect(-7, -2, 3, 2);
+      pctx.fillRect(-7, 8, 3, 2);
+
+      const drawLens = (ly, on, col) => {
+        pctx.fillStyle = on ? col : '#2a2f38';
+        pctx.beginPath();
+        pctx.arc(0, ly, 3.2, 0, Math.PI * 2);
+        pctx.fill();
+      };
+      drawLens(-9, red, '#e03a3e');
+      drawLens(0, yel, '#f2b705');
+      drawLens(9, grn, '#24b463');
+      pctx.restore();
+    }
+
+    function drawDirBadge(x, y, dir) {
+      const active = state.activeDir === dir;
+      pctx.save();
+      pctx.translate(x, y);
+      pctx.fillStyle = active ? '#2b5d96' : 'rgba(16, 20, 26, 0.9)';
+      pctx.strokeStyle = active ? '#a5d0ff' : '#586477';
+      pctx.lineWidth = 1.5;
+      pctx.fillRect(-13, -9, 26, 18);
+      pctx.strokeRect(-13, -9, 26, 18);
+      pctx.fillStyle = '#f2f6fb';
+      pctx.font = 'bold 9px system-ui, sans-serif';
+      pctx.textAlign = 'center';
+      pctx.textBaseline = 'middle';
+      pctx.fillText(DIR_SHORT[dir], 0, 1);
+      pctx.restore();
+    }
+
+    function render() {
+      pctx.fillStyle = '#22472a';
+      pctx.fillRect(0, 0, pixelBuf.width, pixelBuf.height);
+
+      // דפוס דשא פיקסלי עדין
+      pctx.fillStyle = '#275030';
+      for (let gx = 0; gx < pixelBuf.width; gx += 16) {
+        for (let gy = 0; gy < pixelBuf.height; gy += 16) {
+          if (((gx + gy) / 16) % 2 === 0) pctx.fillRect(gx, gy, 8, 8);
+        }
+      }
+
+      pctx.save();
+      pctx.translate(pixelBuf.width / 2, pixelBuf.height / 2);
+
+      // כבישים
+      pctx.fillStyle = '#2f343d';
+      pctx.fillRect(-200, -34, 400, 68);
+      pctx.fillRect(-34, -160, 68, 320);
+
+      // מדרכות
+      pctx.strokeStyle = '#6c7682';
+      pctx.lineWidth = 2;
+      pctx.strokeRect(-34, -160, 68, 126);
+      pctx.strokeRect(-34, 34, 68, 126);
+
+      // סימון מקווקו
+      pctx.strokeStyle = '#dce4ee';
+      pctx.setLineDash([7, 7]);
+      pctx.lineWidth = 1.5;
+      pctx.beginPath();
+      pctx.moveTo(-200, 0); pctx.lineTo(200, 0);
+      pctx.moveTo(0, -160); pctx.lineTo(0, 160);
+      pctx.stroke();
+      pctx.setLineDash([]);
+
+      if (state.mode === 'roundabout') {
+        pctx.fillStyle = '#2c5b36';
+        pctx.beginPath();
+        pctx.arc(0, 0, 22, 0, Math.PI * 2);
+        pctx.fill();
+        pctx.strokeStyle = '#9aa6b4';
+        pctx.lineWidth = 3;
+        pctx.stroke();
+      } else if (state.mode === 'interchange') {
+        pctx.strokeStyle = '#4c5563';
+        pctx.lineWidth = 6;
+        pctx.strokeRect(-30, -30, 60, 60);
+      }
+
+      // רמזורים על המדרכה (לא חוסמים נתיבים)
+      drawPixelSignal(42, -48, 32, -48, 'N');
+      drawPixelSignal(48, 42, 48, 32, 'E');
+      drawPixelSignal(-42, 48, -32, 48, 'S');
+      drawPixelSignal(-48, -42, -48, -32, 'W');
+
+      // תוויות כיוון
+      drawDirBadge(0, -96, 'N');
+      drawDirBadge(105, 0, 'E');
+      drawDirBadge(0, 96, 'S');
+      drawDirBadge(-105, 0, 'W');
+
+      // רכבים
+      for (const c of state.cars) {
+        pctx.save();
+        pctx.translate(c.x, c.y);
+        const horiz = c.vx !== 0;
+        const bw = horiz ? 16 : 10;
+        const bh = horiz ? 10 : 16;
+        pctx.fillStyle = c.color;
+        pctx.fillRect(-bw / 2, -bh / 2, bw, bh);
+        pctx.strokeStyle = '#0e1116';
+        pctx.lineWidth = 1.5;
+        pctx.strokeRect(-bw / 2, -bh / 2, bw, bh);
+        if (c.police) {
+          pctx.fillStyle = Math.floor(state.blinkClock * 6) % 2 ? '#ff3b30' : '#0a84ff';
+          pctx.fillRect(-3, -3, 6, 6);
+        }
+        pctx.restore();
+      }
+
+      // עשן וניצוצות תאונה
+      for (const s of state.smoke) {
+        pctx.fillStyle = `rgba(180, 188, 198, ${Math.max(0, s.life * 0.6)})`;
+        pctx.beginPath();
+        pctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        pctx.fill();
+      }
+      for (const p of state.sparks) {
+        pctx.fillStyle = '#ffd166';
+        pctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+      }
+
+      pctx.restore();
+
+      // הגדלת הבאפר הפנימי לקנבס הראשי
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(pixelBuf, 0, 0, canvas.width, canvas.height);
+    }
+
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+    syncUI();
+  </script>
+</body>
+</html>
+```

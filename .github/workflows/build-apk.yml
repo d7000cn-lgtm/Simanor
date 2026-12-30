@@ -23,9 +23,6 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Build APK with Bubblewrap
         run: |
           npm install -g @bubblewrap/cli
@@ -48,7 +45,7 @@ jobs:
             "appVersionCode": 1
           }' > twa-manifest.json
           keytool -genkeypair -v -keystore android.keystore -alias android -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=Simanor, O=Simanor, C=IL"
-          bubblewrap build --skipPwaValidation
+          yes | bubblewrap build --skipPwaValidation
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

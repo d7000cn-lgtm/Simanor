@@ -69,7 +69,16 @@ jobs:
           }
           EOF
           keytool -genkeypair -v -keystore android.keystore -alias android -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=Simanor, O=Simanor, C=IL"
-          bubblewrap build --skipPwaValidation
+
+          mkdir -p "$HOME/.bubblewrap"
+          cat << EOF > "$HOME/.bubblewrap/config.json"
+          {
+            "jdkPath": "$JAVA_HOME",
+            "androidSdkPath": "$ANDROID_HOME"
+          }
+          EOF
+
+          printf "n\n" | bubblewrap build --skipPwaValidation
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

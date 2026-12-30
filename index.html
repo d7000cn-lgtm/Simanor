@@ -21,9 +21,12 @@ html,body{height:100%;overflow:hidden;background:#101318;color:#eef3f8;font-fami
 #dash{width:100%;height:auto;aspect-ratio:640/210;touch-action:manipulation;cursor:pointer}
 button{font:700 13px system-ui,Arial,sans-serif;color:#eef3f8;background:linear-gradient(#5b626f,#363b45);border:3px solid;border-color:#7b8494 #20242c #20242c #7b8494;border-radius:8px;padding:7px 4px;cursor:pointer;touch-action:manipulation}
 button.on{background:#2f5f99;border-color:#14283f #9ecaff #9ecaff #14283f}
+.tl-house{display:flex;flex-direction:column;justify-content:space-around;align-items:center;gap:4px;padding:6px 4px;background:linear-gradient(#2a2e36,#12151a);border:3px solid #5a6170;border-radius:14px;box-shadow:inset 0 0 0 2px #0a0c0f}
+.tlb{display:block;width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#4a505b,#101216);border:3px solid #050608;box-shadow:inset 0 2px 3px #0008}
+.tlb.lit{background:radial-gradient(circle at 35% 30%,#fff 0,var(--c) 45%,#000 130%);box-shadow:0 0 12px var(--c)}
 .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
 .grid4.five{grid-template-columns:repeat(5,1fr)}
-.signals{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;background:#3a404b;border:3px solid;border-color:#69727f #1c2027 #1c2027 #69727f;padding:5px}
+.signals{display:grid;grid-template-columns:62px repeat(3,1fr);gap:5px;background:#3a404b;border:3px solid;border-color:#69727f #1c2027 #1c2027 #69727f;padding:5px}
 .lever{display:flex;align-items:center;justify-content:center;gap:8px;background:#252a33;padding:4px;border:2px solid #15181e}
 .bulb{width:38px;height:38px;border-radius:50%;border:4px solid #11141a;background:var(--c);filter:brightness(.28);padding:0}
 .bulb.lit{filter:none;box-shadow:0 0 12px var(--c)}
@@ -53,7 +56,7 @@ button.on{background:#2f5f99;border-color:#14283f #9ecaff #9ecaff #14283f}
  </div>
  <div class="panel">
   <canvas id="dash" width="640" height="210"></canvas>
-  <div class="signals" id="signals"></div>
+  <div class="signals" id="signals"><div class="tl-house"><span class="tlb" id="tlR" style="--c:#ff4a4a"></span><span class="tlb" id="tlY" style="--c:#ffcc22"></span><span class="tlb" id="tlG" style="--c:#2ee57a"></span></div></div>
   <div class="grid4" id="dirs">
    <button data-dir="N">צפון</button><button data-dir="E">מזרח</button><button data-dir="S">דרום</button><button data-dir="W">מערב</button>
   </div>
@@ -189,10 +192,11 @@ const inBox = c => Math.abs(c.x)<34 && Math.abs(c.y)<34 && c.z<6;
 
 function canEnter(c){
   const s=S.signals[c.dir];
-  if (s.blink==='green') return true;
-  if (s.blink==='yellow') // caution: enter only if no crossing traffic is in the junction
-    return !S.cars.some(o=>o!==c && o.dir!==c.dir && o.dir!==OPP[c.dir] && inBox(o));
-  return s.green;
+  // never enter while crossing traffic is still inside the junction (clearance after a light change)
+  const clear=!S.cars.some(o=>o!==c && o.dir!==c.dir && o.dir!==OPP[c.dir] && (inBox(o) || (!o.stopped && Math.abs(o.x)<52 && Math.abs(o.y)<52)));
+  if (s.blink==='green') return clear;
+  if (s.blink==='yellow') return clear;   // caution: only when the box is empty of crossing traffic
+  return s.green && clear;
 }
 
 function blockedAhead(c){
@@ -207,6 +211,7 @@ function blockedAhead(c){
   return false;
 }
 const onCircle = c => c.path.ringFrom!==null && c.s>=c.path.ringFrom-2 && c.s<=c.path.ringTo+2;
+const inRing = c => c.path.ringFrom!==null && c.s>=c.path.ringFrom-2;
 
 function update(dt){
   S.t+=dt; S.noteT-=dt; S.spawn-=dt; S.nextEm-=dt;
@@ -231,6 +236,7 @@ function update(dt){
         else if (S.mode==='roundabout') {
           const e=c.path.pts[2];
           if (S.cars.some(o=>o!==c && onCircle(o) && Math.hypot(o.x-e.x,o.y-e.y)<22) ||
+              S.cars.some(o=>o!==c && o.path.ringFrom!==null && o.s>=o.path.ringFrom-2 && inBox(o)) ||
               S.cars.filter(onCircle).length>=5) stop=true;
         }
       }
@@ -258,7 +264,7 @@ function collide(){
   for (let i=0;i<S.cars.length;i++) for (let j=i+1;j<S.cars.length;j++) {
     const a=S.cars[i], b=S.cars[j];
     if (a.lane===b.lane || a.wreck>0 || b.wreck>0 || Math.abs(a.z-b.z)>6) continue;
-    if (S.mode==='roundabout' && (onCircle(a)||onCircle(b))) continue; // drivers yield on the ring
+    if (S.mode==='roundabout' && (inRing(a)||inRing(b))) continue; // ring and exit traffic yields by rule, no crash
     if (Math.hypot(a.x-b.x,a.y-b.y)>=12) continue;
     a.wreck=b.wreck=4; a.done=b.done=true;
     S.crashes++; S.score=Math.max(0,S.score-25); beep(140,.3,'sawtooth');
@@ -319,7 +325,7 @@ function house(g,x,y,w,h,v){
   R(g,x,y,w,h/2,shadeHex(c,1.15));
   R(g,x,y+h/2,w,h/2,shadeHex(c,0.85));
   R(g,x,y+h/2-0.4,w,0.8,'#3a2a20');
-  for (let k=3;k<w-2;k+=6) R(g,x+k,y+h/2+1.5,1.4,1.4,'#f6e7a8');
+  for (let k=3;k<w-2;k+=6){ R(g,x+k,y+h/2+1.5,1.4,1.4,'#f6e7a8'); if (hsh(x+k,y)>0.45) WIN.push([x+k+0.2,y+h/2+1.7]); }
 }
 function apartment(g,x,y,w,h,v){
   const wall=['#cbb89a','#d8cdb9','#b6b0c6','#a7c2c6'][Math.floor(v*4)%4];
@@ -328,6 +334,7 @@ function apartment(g,x,y,w,h,v){
   for (let i=0;i<3;i++) for (let j=0;j<3;j++){
     R(g,x+3.5+i*6.6,y+3.5+j*6.6,3.2,3.2,'#8b909a');
     R(g,x+4.2+i*6.6,y+4.2+j*6.6,1.6,1.6,'#4f5661');
+    if (hsh(x+i,y+j)>0.5) WIN.push([x+3.5+i*6.6+0.8,y+3.5+j*6.6+0.8]);
   }
 }
 function shop(g,x,y,w,h,v){
@@ -343,6 +350,7 @@ function tower(g,x,y,w,h){
   R(g,x+2,y+2,w-4,h-4,'#7b8594');
   R(g,x+5,y+5,w-10,h-10,'#a3adbb');
   C(g,x+w/2,y+h/2,1.5,'#ff4a4a');
+  WIN.push([x+3,y+3],[x+w-4,y+h-4],[x+w/2,y+3]);
 }
 function park(g,x,y,w,h){
   R(g,x,y,w,h,'#3f8f3a');
@@ -353,8 +361,9 @@ function park(g,x,y,w,h){
   for (const [a,b] of [[4.5,4.5],[w-4.5,4.5],[4.5,h-4.5],[w-4.5,h-4.5]]) tree(g,x+a,y+b,3.2);
   R(g,x+3,y+h-4,4,1.2,'#7a5a3a');
 }
+let WIN=[];
 function buildStatic(){
-  const g=sg; g.clearRect(0,0,W,H);
+  const g=sg; g.clearRect(0,0,W,H); WIN=[];
   R(g,-400,-400,800,800,'#4f9a3f');
   for (let x=-130;x<130;x+=3) for (let y=-130;y<130;y+=3){
     const v=hsh(x,y);
@@ -463,6 +472,8 @@ function drawBridge(g){
 }
 function nightPass(){
   cx.fillStyle='rgba(12,24,70,0.5)'; cx.fillRect(0,0,W,H);
+  cx.fillStyle='#ffe39a';
+  for (const [x,y] of WIN) cx.fillRect(X(x),Y(y),Math.max(1,Math.round(1.4*sc)),Math.max(1,Math.round(1.4*sc)));
   for (const [x,y] of STREETLIGHTS) glow(cx,X(x),Y(y),14*sc,'rgba(255,214,120,0.9)');
   for (const d of DIRS){
     const [px,py]=POSTS[d], s=S.signals[d];
@@ -546,6 +557,8 @@ function gauge(x,y,r,value,max,label,opts={}){
   d.beginPath(); d.moveTo(x-Math.cos(an)*r*0.12,y-Math.sin(an)*r*0.12); d.lineTo(x+Math.cos(an)*(r-12),y+Math.sin(an)*(r-12));
   d.lineCap='round'; d.lineWidth=Math.max(2,r*0.06); d.strokeStyle='#ff5a2a'; d.stroke(); d.restore();
   d.beginPath(); d.arc(x,y,Math.max(4,r*0.09),0,Math.PI*2); d.fillStyle='#1b1e24'; d.fill();
+  // glass glare across the upper face
+  d.beginPath(); d.arc(x,y,r*0.74,Math.PI*1.12,Math.PI*1.6); d.lineWidth=r*0.14; d.lineCap='round'; d.strokeStyle='rgba(255,255,255,0.09)'; d.stroke(); d.lineCap='butt';
 }
 function lamp(x,y,on,col){
   dc.beginPath(); dc.arc(x,y,16,0,Math.PI*2); dc.fillStyle='#0c0e12'; dc.fill();
@@ -570,7 +583,12 @@ function drawDash(){
   const d=dc; d.clearRect(0,0,640,210);
   let g=d.createLinearGradient(0,44,0,206);
   g.addColorStop(0,'#737a86'); g.addColorStop(0.45,'#464d58'); g.addColorStop(1,'#22262d');
+  d.save(); d.shadowColor='rgba(0,0,0,0.7)'; d.shadowBlur=18; d.shadowOffsetY=8;
+  rrect(4,44,632,162,16); d.fillStyle=g; d.fill(); d.restore();
   rrect(4,44,632,162,16); d.fillStyle=g; d.fill(); d.lineWidth=3; d.strokeStyle='#101216'; d.stroke();
+  d.save(); rrect(4,44,632,162,16); d.clip();
+  for (let y=48;y<206;y+=3){ d.fillStyle='rgba(255,255,255,0.03)'; d.fillRect(4,y,632,1); }
+  d.restore();
   rrect(14,54,612,142,12); d.lineWidth=2; d.strokeStyle='rgba(255,255,255,0.14)'; d.stroke();
   g=d.createLinearGradient(0,6,0,70); g.addColorStop(0,'#8a919c'); g.addColorStop(1,'#3b414b');
   d.beginPath(); d.moveTo(176,70); d.lineTo(206,8); d.lineTo(434,8); d.lineTo(464,70); d.closePath();
@@ -657,6 +675,9 @@ function syncUI(){
     $('knob-'+c).style.top=s[c]?'0px':`${$('track-'+c).clientHeight-$('knob-'+c).offsetHeight}px`;
   }
   document.querySelectorAll('#dirs button').forEach(b=>b.classList.toggle('on',b.dataset.dir===S.dir));
+  $('tlR').classList.toggle('lit',!!lit(s,'red'));
+  $('tlY').classList.toggle('lit',!!lit(s,'yellow'));
+  $('tlG').classList.toggle('lit',!!lit(s,'green'));
   $('bBlinkY').classList.toggle('on',s.blink==='yellow');
   $('bNight').classList.toggle('on',night);
   $('bBlinkG').classList.toggle('on',s.blink==='green');

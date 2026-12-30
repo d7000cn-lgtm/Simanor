@@ -44,11 +44,11 @@ jobs:
           echo "$SDK_DIR/cmdline-tools/latest/bin:$SDK_DIR/platform-tools" >> "$GITHUB_PATH"
 
       - name: Build APK with Bubblewrap
-        env:
-          ANDROID_HOME: /home/runner/android-sdk
-          ANDROID_SDK_ROOT: /home/runner/android-sdk
         run: |
           set -e
+          SDK_DIR="$HOME/android-sdk"
+          JDK_DIR="$(dirname "$(dirname "$(readlink -f "$(which java)")")")"
+
           npm install -g @bubblewrap/cli
           mkdir -p app && cd app
           cat << 'EOF' > twa-manifest.json
@@ -72,12 +72,11 @@ jobs:
           EOF
           keytool -genkeypair -v -keystore android.keystore -alias android -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=Simanor, O=Simanor, C=IL"
 
-          rm -rf "$HOME/.bubblewrap"
           mkdir -p "$HOME/.bubblewrap"
           cat << EOF > "$HOME/.bubblewrap/config.json"
           {
-            "jdkPath": "${JAVA_HOME}",
-            "androidSdkPath": "${ANDROID_HOME}"
+            "jdkPath": "$JDK_DIR",
+            "androidSdkPath": "$SDK_DIR"
           }
           EOF
 

@@ -70,8 +70,7 @@ button.on{background:#2f5f99;border-color:#14283f #9ecaff #9ecaff #14283f}
  <p id="msg">נהלו את הרמזורים ושמרו על תנועה זורמת. 5 תאונות – והמשמרת נגמרת.<br>צפון↔דרום ומזרח↔מערב מסונכרנים. רכבי חירום צריכים לעבור מהר!</p>
  <button data-mode="junction">צומת – קלאסי</button>
  <button data-mode="roundabout">כיכר – נותנים זכות קדימה לתנועה בכיכר</button>
- <button data-mode="interchange">מחלף – הנתיב הפנימי צפון/דרום עובר על גשר</button>
- <button id="bResume" hidden>המשך משחק</button>
+  <button id="bResume" hidden>המשך משחק</button>
 </div></div>
 <script>
 window.addEventListener('error',function(e){
@@ -130,7 +129,7 @@ function beep(f=520,d=0.06,type='square'){
 // base path is for a car arriving from the north, then rotated
 const ROT = {N:0, E:1, S:2, W:3};
 function rot(p,n){ let {x,y,z=0}=p; for(let i=0;i<n;i++) [x,y]=[-y,x]; return {x,y,z}; }
-function makePath(dir, mode, bridge){
+function makePath(dir, mode){
   let pts = [];
   let stopAt = SPAWN - STOP, ringFrom = null, ringTo = null;
   if (mode==='roundabout') {
@@ -148,11 +147,8 @@ function makePath(dir, mode, bridge){
     const q = turns===0.5 ? 3 : turns===1 ? 0 : 1;
     const outA = rot({x:-14,y:40},q), outB = rot({x:-14,y:SPAWN},q);
     pts.push(outA, outB);
-  } else if (mode==='interchange' && bridge) {
-    pts = [{x:-9,y:-SPAWN},{x:-9,y:-110},{x:-9,y:-44,z:20},{x:-9,y:44,z:20},{x:-9,y:110},{x:-9,y:SPAWN}];
-    stopAt = null;
   } else {
-    const off = mode==='interchange' && (dir==='N'||dir==='S') ? -26 : -14;
+    const off = -14;
     pts = [{x:off,y:-SPAWN},{x:off,y:SPAWN}];
   }
   pts = pts.map(p=>rot(p,ROT[dir]));
@@ -176,11 +172,10 @@ function spawnCar(){
   const dir = DIRS[Math.random()*4|0];
   let type='car';
   if (S.nextEm<=0 && !S.cars.some(c=>c.type!=='car'&&!c.done)) type=['police','ambulance','fire'][Math.random()*3|0];
-  const bridge = S.mode==='interchange' && (dir==='N'||dir==='S') && type==='car' && Math.random()<0.5;
-  const lane = dir+(bridge?'b':'');
+  const lane = dir;
   const T=TYPES[type];
   if (S.cars.some(c=>c.lane===lane && c.s < (c.len+T.len)/2+6)) return; // lane is full
-  const c = {dir, lane, type, len:T.len, wid:T.wid, h:T.h, speed:T.speed, path:makePath(dir,S.mode,bridge), s:0,
+  const c = {dir, lane, type, len:T.len, wid:T.wid, h:T.h, speed:T.speed, path:makePath(dir,S.mode), s:0,
     color:['#d9534f','#3f8fd6','#8e5bb5','#e8a33d','#4fae8b','#d8d8d8'][Math.random()*6|0],
     stopped:false, done:false, wreck:0, left:T.time||0, late:false};
   Object.assign(c, posAt(c.path,0));
@@ -190,8 +185,14 @@ function spawnCar(){
 
 const inBox = c => Math.abs(c.x)<34 && Math.abs(c.y)<34 && c.z<6;
 
+// roundabout: entering cars give way to anything already in the ring near their entry point
+function entryClear(c){
+  const e=c.path.pts[2];
+  return !S.cars.some(o=>o!==c && onCircle(o) && Math.hypot(o.x-e.x,o.y-e.y)<26);
+}
 function canEnter(c){
   const s=S.signals[c.dir];
+  if (S.mode==='roundabout') return (s.green || s.blink==='green' || s.blink==='yellow') && entryClear(c);
   // never enter while crossing traffic is still inside the junction (clearance after a light change)
   const clear=!S.cars.some(o=>o!==c && o.dir!==c.dir && o.dir!==OPP[c.dir] && (inBox(o) || (!o.stopped && Math.abs(o.x)<52 && Math.abs(o.y)<52)));
   if (s.blink==='green') return clear;
@@ -203,10 +204,10 @@ function blockedAhead(c){
   for (const o of S.cars) {
     if (o===c || Math.abs(o.z-c.z)>6) continue;
     const dx=o.x-c.x, dy=o.y-c.y;
-    const ahead=dx*c.ux+dy*c.uy, side=Math.abs(dx*c.uy-dy*c.ux);
-    const same = o.lane===c.lane;
-    const onRing = S.mode==='roundabout' && onCircle(c) && onCircle(o);
-    if ((same||onRing) && ahead>0.1 && side<9 && ahead < (c.len+o.len)/2+6) return true;
+    const ahead=dx*c.ux+dy*c.uy;
+    if (S.mode==='roundabout' && onCircle(c) && onCircle(o)) continue; // ring traffic keeps moving; entry rule keeps gaps
+    const side=Math.abs(dx*c.uy-dy*c.ux);
+    if (o.lane===c.lane && ahead>0.1 && side<9 && ahead < (c.len+o.len)/2+6) return true;
   }
   return false;
 }
@@ -226,19 +227,12 @@ function update(dt){
       if (c.left<=0 && !c.late) { c.late=true; S.score=Math.max(0,S.score-20); note(TYPES[c.type].name+' התעכב/ה! ‎-20'); }
     }
     let speed = c.speed * (S.signals[c.dir].blink==='yellow' && c.s<SPAWN+30 && c.path.stopAt!==null ? 0.6 : 1);
-    let stop = blockedAhead(c);
+    let stop = onCircle(c) ? false : blockedAhead(c);
     const st=c.path.stopAt;
     if (!stop && st!==null) {
       const front=c.s+c.len/2;
       if (front<=st && front+speed*dt>=st) {
         if (!canEnter(c)) stop=true;
-        // yield to traffic already on the roundabout
-        else if (S.mode==='roundabout') {
-          const e=c.path.pts[2];
-          if (S.cars.some(o=>o!==c && onCircle(o) && Math.hypot(o.x-e.x,o.y-e.y)<22) ||
-              S.cars.some(o=>o!==c && o.path.ringFrom!==null && o.s>=o.path.ringFrom-2 && inBox(o)) ||
-              S.cars.filter(onCircle).length>=5) stop=true;
-        }
       }
     }
     c.stopped=stop;
@@ -391,7 +385,6 @@ function buildStatic(){
     for (let a=0;a<12;a++){ const an=a/12*Math.PI*2; C(g,Math.cos(an)*10,Math.sin(an)*10,1.5,a%2?'#ff7aa8':'#ffd84a'); }
     C(g,0,0,3.5,'#c3cad4');
   }
-  if (S.mode==='interchange') R(g,-15,-107,36,220,'rgba(0,0,0,0.28)');
 
   // street trees along the sidewalks
   for (let t=46;t<150;t+=14){
@@ -465,11 +458,6 @@ function drawCar(g,c){
     if (f>0) R(g,c.x-6,by,12*f,1.4,c.late?'#ef4444':'#35d07f');
   }
 }
-function drawBridge(g){
-  R(g,-18,-110,36,220,'#6b7280');
-  R(g,-18,-110,1,220,'#d4d9e1'); R(g,17,-110,1,220,'#d4d9e1');
-  for (let y=-100;y<110;y+=14) R(g,-18,y,36,0.8,'#596170');
-}
 function nightPass(){
   cx.fillStyle='rgba(12,24,70,0.5)'; cx.fillRect(0,0,W,H);
   cx.fillStyle='#ffe39a';
@@ -500,7 +488,6 @@ function render(){
   cx.drawImage(stat,0,0);
   for (const d of DIRS) signalHead(cx,d);
   for (const c of S.cars) if (c.z<6) drawCar(cx,c);
-  if (S.mode==='interchange') drawBridge(cx);
   for (const c of S.cars) if (c.z>=6) drawCar(cx,c);
   for (const p of S.fx){
     cx.fillStyle=p.smoke?`rgba(120,126,136,${Math.max(0,p.life)*0.7})`:'#ffd166';
@@ -520,113 +507,129 @@ cv.addEventListener('pointerdown',e=>{
   if (best) selectDir(best);
 });
 
-/* ---------- dashboard ---------- */
+/* ---------- dashboard: static SVG layer (plate, chrome bezels, faces, rivets) + live needles/lamps ---------- */
 const dc=$('dash').getContext('2d');
-// brushed-metal plate, rendered once: vertical light gradient + per-row streaks + fine grain
-const plateTex=document.createElement('canvas'); plateTex.width=640; plateTex.height=210;
-(function buildPlateTex(){
-  const p=plateTex.getContext('2d');
-  const gr=p.createLinearGradient(0,40,0,210);
-  gr.addColorStop(0,'#7d8590'); gr.addColorStop(0.42,'#4c535e'); gr.addColorStop(1,'#1f232a');
-  p.fillStyle=gr; p.fillRect(0,0,640,210);
-  const img=p.getImageData(0,0,640,210), d=img.data;
-  let seed=7; const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647)-0.5;
-  for (let y=0;y<210;y++){
-    const row=rnd()*7;
-    for (let x=0;x<640;x++){
-      const i=(y*640+x)*4, n=row+rnd()*4;
-      d[i]+=n; d[i+1]+=n; d[i+2]+=n;
-    }
-  }
-  p.putImageData(img,0,0);
-})();
-function rrect(x,y,w,h,r){ dc.beginPath(); dc.moveTo(x+r,y); dc.arcTo(x+w,y,x+w,y+h,r); dc.arcTo(x+w,y+h,x,y+h,r); dc.arcTo(x,y+h,x,y,r); dc.arcTo(x,y,x+w,y,r); dc.closePath(); }
-function rivet(x,y){ const g=dc.createRadialGradient(x-2,y-2,1,x,y,6); g.addColorStop(0,'#eef1f5'); g.addColorStop(1,'#444a54'); dc.beginPath(); dc.arc(x,y,6,0,Math.PI*2); dc.fillStyle=g; dc.fill(); }
-function gauge(x,y,r,value,max,label,opts={}){
-  const d=dc, a0=Math.PI*0.75, sw=Math.PI*1.5;
-  const ang=v=>a0+sw*Math.max(0,Math.min(1,v/max));
-  let g=d.createRadialGradient(x-r*0.3,y-r*0.4,r*0.2,x,y,r+8);
-  g.addColorStop(0,'#ffffff'); g.addColorStop(0.3,'#8e96a2'); g.addColorStop(0.55,'#3a4048'); g.addColorStop(0.8,'#c9d0da'); g.addColorStop(1,'#262a31');
-  d.beginPath(); d.arc(x,y,r+8,0,Math.PI*2); d.fillStyle=g; d.fill();
-  g=d.createRadialGradient(x,y-r*0.2,r*0.1,x,y,r);
-  g.addColorStop(0,'#323843'); g.addColorStop(1,'#0e1115');
-  d.beginPath(); d.arc(x,y,r,0,Math.PI*2); d.fillStyle=g; d.fill();
-  const band=(f,t,c)=>{ d.beginPath(); d.arc(x,y,r-7,a0+sw*f,a0+sw*t); d.lineWidth=Math.max(3,r*0.09); d.strokeStyle=c; d.stroke(); };
-  band(0,0.5,'#3ccf70'); band(0.5,0.75,'#f2c230'); band(0.75,1,'#ef4444');
-  d.textAlign='center'; d.textBaseline='middle';
+const base=document.createElement('canvas'); base.width=640; base.height=210;
+let baseReady=false;
+const A0=Math.PI*0.75, SW=Math.PI*1.5;
+const P=(cx,cy,r,a)=>[(cx+Math.cos(a)*r).toFixed(2),(cy+Math.sin(a)*r).toFixed(2)];
+const ANG=(v,max)=>A0+SW*Math.max(0,Math.min(1,v/max));
+function arcPath(cx,cy,r,a1,a2){
+  const [x1,y1]=P(cx,cy,r,a1),[x2,y2]=P(cx,cy,r,a2);
+  return `M${x1} ${y1} A${r} ${r} 0 ${(a2-a1)>Math.PI?1:0} 1 ${x2} ${y2}`;
+}
+const GAUGES=[
+  {key:'junction',cx:236,cy:124,r:62,max:20,nums:true, label:'עומס צומת'},
+  {key:'lane',    cx:404,cy:124,r:62,max:10,nums:true, label:'תור'},
+  {key:'emerg',   cx:320,cy:46, r:25,max:1, nums:false,label:'חירום'},
+  {key:'crash',   cx:122,cy:124,r:40,max:MAX_CRASHES,nums:true,label:'תאונות'},
+  {key:'mission', cx:518,cy:124,r:40,max:MISSION,nums:false,label:'משימה'}
+];
+function gaugeSVG(g){
+  const {cx,cy,r,max,nums,label}=g; let s='';
+  s+=`<circle cx="${cx}" cy="${cy+4}" r="${r+12}" fill="#000" opacity=".5" filter="url(#blur)"/>`;
+  s+=`<circle cx="${cx}" cy="${cy}" r="${r+9}" fill="url(#chrome)" stroke="#0b0d10" stroke-width="2"/>`;
+  s+=`<circle cx="${cx}" cy="${cy}" r="${r+4}" fill="#0c0e12"/>`;
+  s+=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#face)"/>`;
+  const w=Math.max(3,r*0.1);
+  s+=`<path d="${arcPath(cx,cy,r-8,A0,A0+SW*0.5)}" stroke="#3ccf70" stroke-width="${w}" fill="none"/>`;
+  s+=`<path d="${arcPath(cx,cy,r-8,A0+SW*0.5,A0+SW*0.75)}" stroke="#f2c230" stroke-width="${w}" fill="none"/>`;
+  s+=`<path d="${arcPath(cx,cy,r-8,A0+SW*0.75,A0+SW)}" stroke="#ef4444" stroke-width="${w}" fill="none"/>`;
   for (let i=0;i<=10;i++){
-    const an=a0+sw*i/10, c=Math.cos(an), s=Math.sin(an);
-    d.beginPath(); d.moveTo(x+c*(r-12),y+s*(r-12)); d.lineTo(x+c*(r-18),y+s*(r-18));
-    d.lineWidth=i%5===0?2:1; d.strokeStyle='#e8ecf2'; d.stroke();
-    if (opts.numbers && i%2===0){
-      d.fillStyle='#e8ecf2'; d.font=`bold ${Math.round(r*0.17)}px Arial`;
-      d.fillText(Math.round(max*i/10), x+c*(r-28), y+s*(r-28));
+    const a=A0+SW*i/10, [x1,y1]=P(cx,cy,r-12,a), [x2,y2]=P(cx,cy,r-19,a);
+    s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#e8ecf2" stroke-width="${i%5===0?2:1}"/>`;
+    if (nums && i%2===0){
+      const [tx,ty]=P(cx,cy,r-30,a);
+      s+=`<text x="${tx}" y="${ty}" fill="#eef2f7" font-family="Arial" font-weight="bold" font-size="${Math.round(r*0.17)}" text-anchor="middle" dominant-baseline="central">${Math.round(max*i/10)}</text>`;
     }
   }
-  // digital readout
-  rrect(x-r*0.32,y+r*0.42,r*0.64,r*0.24,3); d.fillStyle='#05070a'; d.fill();
-  d.fillStyle='#7dff9e'; d.font=`bold ${Math.round(r*0.2)}px monospace`;
-  d.fillText(String(Math.round(value)), x, y+r*0.55);
-  if (r>=30){ d.save(); d.font=`bold ${Math.max(9,Math.round(r*0.15))}px Arial`;
-  d.fillStyle='rgba(0,0,0,0.7)'; d.fillText(label, x, y+r*0.76+1);
-  d.fillStyle='#c4cedb'; d.fillText(label, x, y+r*0.76); d.restore(); }
-  // needle with shadow and hub
-  const an=ang(value);
-  d.save(); d.shadowColor='rgba(0,0,0,0.6)'; d.shadowBlur=4; d.shadowOffsetY=2;
-  d.beginPath(); d.moveTo(x-Math.cos(an)*r*0.12,y-Math.sin(an)*r*0.12); d.lineTo(x+Math.cos(an)*(r-12),y+Math.sin(an)*(r-12));
-  d.lineCap='round'; d.lineWidth=Math.max(2,r*0.06); d.strokeStyle='#ff5a2a'; d.stroke(); d.restore();
-  d.beginPath(); d.arc(x,y,Math.max(4,r*0.09),0,Math.PI*2); d.fillStyle='#1b1e24'; d.fill();
-  // glass glare across the upper face
-  d.beginPath(); d.arc(x,y,r*0.74,Math.PI*1.12,Math.PI*1.6); d.lineWidth=r*0.14; d.lineCap='round'; d.strokeStyle='rgba(255,255,255,0.09)'; d.stroke(); d.lineCap='butt';
+  s+=`<path d="${arcPath(cx,cy,r*0.72,Math.PI*1.12,Math.PI*1.6)}" stroke="#fff" stroke-opacity=".12" stroke-width="${r*0.14}" fill="none" stroke-linecap="round"/>`;
+  if (r>=30) s+=`<text x="${cx}" y="${cy+r*0.76}" fill="#c4cedb" font-family="Arial" font-weight="bold" font-size="${Math.max(9,Math.round(r*0.15))}" text-anchor="middle" dominant-baseline="central">${label}</text>`;
+  return s;
 }
-function lamp(x,y,on,col){
-  dc.beginPath(); dc.arc(x,y,16,0,Math.PI*2); dc.fillStyle='#0c0e12'; dc.fill();
-  dc.beginPath(); dc.arc(x,y,13,0,Math.PI*2); dc.fillStyle='#7c8591'; dc.fill();
-  const g=dc.createRadialGradient(x-3,y-4,1,x,y,11);
-  if (on){ g.addColorStop(0,'#ffffff'); g.addColorStop(0.4,col); g.addColorStop(1,shadeHex(col,0.5)); dc.save(); dc.shadowColor=col; dc.shadowBlur=14; }
-  else { g.addColorStop(0,'#5a616c'); g.addColorStop(1,'#1d2026'); }
-  dc.beginPath(); dc.arc(x,y,11,0,Math.PI*2); dc.fillStyle=g; dc.fill();
-  if (on) dc.restore();
+const RIVETS=[[26,66],[614,66],[196,30],[444,30]];
+function dashSVG(){
+  const rivets=RIVETS.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="6" fill="url(#rivet)" stroke="#0b0d10"/><path d="M${x-3} ${y}h6M${x} ${y-3}v6" stroke="#2a2e35" stroke-width="1.2"/>`).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="210" viewBox="0 0 640 210">
+  <defs>
+    <linearGradient id="plate" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7d8590"/><stop offset=".42" stop-color="#4c535e"/><stop offset="1" stop-color="#1c2027"/></linearGradient>
+    <linearGradient id="hood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a3abb6"/><stop offset="1" stop-color="#363b44"/></linearGradient>
+    <radialGradient id="chrome" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".3" stop-color="#8e96a2"/><stop offset=".55" stop-color="#3a4048"/><stop offset=".8" stop-color="#c9d0da"/><stop offset="1" stop-color="#262a31"/></radialGradient>
+    <radialGradient id="face" cx=".5" cy=".35" r=".7"><stop offset="0" stop-color="#323843"/><stop offset="1" stop-color="#0c0e12"/></radialGradient>
+    <radialGradient id="rivet" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#f4f6f9"/><stop offset="1" stop-color="#3a4049"/></radialGradient>
+    <filter id="blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4"/></filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9 .035" numOctaves="2" seed="4"/><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 -1.6 1"/></filter>
+  </defs>
+  <rect x="4" y="52" width="632" height="162" rx="16" fill="#000" opacity=".6" filter="url(#blur)"/>
+  <path d="M176 70 L206 8 L434 8 L464 70 Z" fill="url(#hood)" stroke="#0b0d10" stroke-width="3" stroke-linejoin="round"/>
+  <rect x="4" y="44" width="632" height="162" rx="16" fill="url(#plate)" stroke="#0b0d10" stroke-width="3"/>
+  <rect x="4" y="44" width="632" height="162" rx="16" fill="#fff" filter="url(#grain)" opacity=".16"/>
+  <rect x="6" y="46" width="628" height="158" rx="14" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="2"/>
+  <rect x="12" y="52" width="616" height="146" rx="10" fill="none" stroke="#000" stroke-opacity=".45" stroke-width="2"/>
+  ${rivets}
+  <rect x="39" y="84" width="10" height="86" rx="5" fill="#0b0d10"/>
+  <rect x="591" y="84" width="10" height="86" rx="5" fill="#0b0d10"/>
+  <circle cx="160" cy="58" r="16" fill="#0c0e12"/><circle cx="160" cy="58" r="13" fill="url(#chrome)"/>
+  <circle cx="480" cy="58" r="16" fill="#0c0e12"/><circle cx="480" cy="58" r="13" fill="url(#chrome)"/>
+  <text x="44" y="194" fill="#e8ecf2" font-family="Arial" font-weight="bold" font-size="12" text-anchor="middle" dominant-baseline="central">הבהוב ירוק</text>
+  <text x="596" y="194" fill="#e8ecf2" font-family="Arial" font-weight="bold" font-size="12" text-anchor="middle" dominant-baseline="central">הבהוב צהוב</text>
+  ${GAUGES.map(gaugeSVG).join('')}
+  </svg>`;
 }
-function sideLever(x,on,col,text){
-  rrect(x-5,84,10,86,5); dc.fillStyle='#0b0d10'; dc.fill();
+function buildDashBase(){
+  const img=new Image();
+  const url=URL.createObjectURL(new Blob([dashSVG()],{type:'image/svg+xml'}));
+  img.onload=()=>{ const b=base.getContext('2d'); b.clearRect(0,0,640,210); b.drawImage(img,0,0); baseReady=true; URL.revokeObjectURL(url); };
+  img.onerror=()=>{ note('שגיאה בטעינת לוח הבקרה'); };
+  img.src=url;
+}
+function rrect(x,y,w,h,r){ dc.beginPath(); dc.moveTo(x+r,y); dc.arcTo(x+w,y,x+w,y+h,r); dc.arcTo(x+w,y+h,x,y+h,r); dc.arcTo(x,y+h,x,y,r); dc.arcTo(x,y,x+w,y,r); dc.closePath(); }
+function needle(g,value,max){
+  const an=ANG(value,max), {cx:x,cy:y,r}=g;
+  dc.save(); dc.shadowColor='rgba(0,0,0,0.7)'; dc.shadowBlur=5; dc.shadowOffsetY=2;
+  dc.beginPath(); dc.moveTo(x-Math.cos(an)*r*0.16,y-Math.sin(an)*r*0.16); dc.lineTo(x+Math.cos(an)*(r-11),y+Math.sin(an)*(r-11));
+  dc.lineCap='round'; dc.lineWidth=Math.max(2,r*0.07); dc.strokeStyle='#ff5a2a'; dc.stroke(); dc.restore();
+  const hub=dc.createRadialGradient(x-2,y-2,1,x,y,r*0.14); hub.addColorStop(0,'#9aa2ad'); hub.addColorStop(1,'#111');
+  dc.beginPath(); dc.arc(x,y,Math.max(4,r*0.11),0,Math.PI*2); dc.fillStyle=hub; dc.fill();
+}
+function digital(g,value){
+  const {cx:x,cy:y,r}=g;
+  rrect(x-r*0.32,y+r*0.42,r*0.64,r*0.24,3); dc.fillStyle='#05070a'; dc.fill();
+  dc.fillStyle='#7dff9e'; dc.font=`bold ${Math.round(r*0.2)}px monospace`; dc.textAlign='center'; dc.textBaseline='middle';
+  dc.fillText(String(Math.round(value)),x,y+r*0.55);
+}
+function lampLit(x,y,col,on){
+  if (!on) return;
+  dc.save();
+  const gr=dc.createRadialGradient(x,y,2,x,y,12);
+  gr.addColorStop(0,'#ffffff'); gr.addColorStop(0.4,col); gr.addColorStop(1,col+'00');
+  dc.beginPath(); dc.arc(x,y,12,0,Math.PI*2); dc.fillStyle=gr; dc.shadowColor=col; dc.shadowBlur=14; dc.fill();
+  dc.restore();
+}
+function sideKnob(x,on,col){
   const y=on?150:104;
-  const g=dc.createRadialGradient(x-6,y-7,2,x,y,20);
-  g.addColorStop(0,'#ffffff'); g.addColorStop(0.3,col); g.addColorStop(1,'#101318');
-  dc.beginPath(); dc.arc(x,y,19,0,Math.PI*2); dc.fillStyle=g; dc.fill();
-  dc.lineWidth=3; dc.strokeStyle='#0e1014'; dc.stroke();
-  dc.fillStyle='#e8ecf2'; dc.font='bold 12px Arial'; dc.textAlign='center'; dc.textBaseline='middle';
-  dc.fillText(text,x,194);
+  dc.fillStyle='#8b929d'; dc.fillRect(x-3,y,6,170-y);
+  const gr=dc.createRadialGradient(x-6,y-7,2,x,y,20);
+  gr.addColorStop(0,'#ffffff'); gr.addColorStop(0.3,col); gr.addColorStop(1,'#101318');
+  dc.beginPath(); dc.arc(x,y,19,0,Math.PI*2); dc.fillStyle=gr; dc.fill();
+  dc.lineWidth=2; dc.strokeStyle='#0e1014'; dc.stroke();
 }
 function drawDash(){
-  const d=dc; d.clearRect(0,0,640,210);
-  let g=d.createLinearGradient(0,44,0,206);
-  g.addColorStop(0,'#737a86'); g.addColorStop(0.45,'#464d58'); g.addColorStop(1,'#22262d');
-  d.save(); d.shadowColor='rgba(0,0,0,0.75)'; d.shadowBlur=18; d.shadowOffsetY=8;
-  rrect(4,44,632,162,16); d.fillStyle='#2a2e35'; d.fill(); d.restore();
-  d.save(); rrect(4,44,632,162,16); d.clip(); d.drawImage(plateTex,0,0); d.restore();
-  rrect(4,44,632,162,16); d.lineWidth=3; d.strokeStyle='#0b0d10'; d.stroke();
-  rrect(6,46,628,158,14); d.lineWidth=2; d.strokeStyle='rgba(255,255,255,0.22)'; d.stroke();
-  rrect(12,52,616,146,10); d.lineWidth=2; d.strokeStyle='rgba(0,0,0,0.45)'; d.stroke();
-  rrect(14,54,612,142,12); d.lineWidth=2; d.strokeStyle='rgba(255,255,255,0.14)'; d.stroke();
-  g=d.createLinearGradient(0,6,0,70); g.addColorStop(0,'#8a919c'); g.addColorStop(1,'#3b414b');
-  d.beginPath(); d.moveTo(176,70); d.lineTo(206,8); d.lineTo(434,8); d.lineTo(464,70); d.closePath();
-  d.fillStyle=g; d.fill(); d.lineWidth=3; d.strokeStyle='#101216'; d.stroke();
-  for (const [x,y] of [[26,66],[614,66],[26,186],[614,186],[196,30],[444,30]]) rivet(x,y);
-
+  dc.clearRect(0,0,640,210);
+  if (!baseReady){ dc.fillStyle='#22262d'; dc.fillRect(0,0,640,210); return; }
+  dc.drawImage(base,0,0);
   const stopped=S.cars.filter(c=>c.stopped), lane=stopped.filter(c=>c.dir===S.dir).length;
   const em=S.cars.find(c=>c.type!=='car'&&!c.done);
-  gauge(236,124,62,stopped.length,20,'עומס צומת',{numbers:true});
-  gauge(404,124,62,lane,10,'תור '+NAMES[S.dir],{numbers:true});
-  gauge(320,46,25,em?Math.max(0,em.left):0,em?TYPES[em.type].time:1,'חירום');
-  gauge(122,124,40,S.crashes,MAX_CRASHES,'תאונות',{numbers:true});
-  gauge(518,124,40,S.passed%MISSION,MISSION,'משימה');
+  const vals={junction:stopped.length, lane, emerg:em?Math.max(0,em.left):0, crash:S.crashes, mission:S.passed%MISSION};
+  const maxes={junction:20, lane:10, emerg:em?TYPES[em.type].time:1, crash:MAX_CRASHES, mission:MISSION};
+  for (const g of GAUGES){ needle(g,vals[g.key],maxes[g.key]); if (g.r>=30) digital(g,vals[g.key]); }
   const s=S.signals[S.dir];
-  lamp(160,58,!!lit(s,'green'),'#2ee57a');
-  lamp(480,58,!!em && Math.floor(S.t*5)%2===0,'#ff4a4a');
-  sideLever(44,s.blink==='green','#3d86e6','הבהוב ירוק');
-  sideLever(596,s.blink==='yellow','#f2b230','הבהוב צהוב');
+  lampLit(160,58,'#2ee57a',!!lit(s,'green'));
+  lampLit(480,58,'#ff4a4a',!!em && Math.floor(S.t*5)%2===0);
+  sideKnob(44,s.blink==='green','#3d86e6');
+  sideKnob(596,s.blink==='yellow','#f2b230');
 }
+buildDashBase();
 $('dash').addEventListener('pointerdown',e=>{
   const r=e.target.getBoundingClientRect(), x=(e.clientX-r.left)/r.width*640;
   if (x<90) blink('green'); else if (x>550) blink('yellow');

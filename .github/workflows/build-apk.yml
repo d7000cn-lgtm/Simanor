@@ -1,0 +1,57 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Build APK with Bubblewrap
+        run: |
+          npm install -g @bubblewrap/cli
+          mkdir -p app && cd app
+          echo '{
+            "packageId": "io.github.d700cnlgtm.simanor",
+            "host": "d700cn-lgtm.github.io",
+            "name": "Simanor",
+            "launcherName": "Simanor",
+            "display": "standalone",
+            "themeColor": "#111827",
+            "navigationColor": "#111827",
+            "backgroundColor": "#111827",
+            "startUrl": "/Simanor/",
+            "signingKey": {
+              "path": "./android.keystore",
+              "alias": "android"
+            },
+            "appVersionName": "1.0.0",
+            "appVersionCode": 1
+          }' > twa-manifest.json
+          keytool -genkeypair -v -keystore android.keystore -alias android -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=Simanor, O=Simanor, C=IL"
+          bubblewrap build --skipPwaValidation
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Simanor-APK
+          path: app/app-release-signed.apk

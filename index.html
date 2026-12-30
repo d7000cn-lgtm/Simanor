@@ -522,13 +522,31 @@ cv.addEventListener('pointerdown',e=>{
 
 /* ---------- dashboard ---------- */
 const dc=$('dash').getContext('2d');
+// brushed-metal plate, rendered once: vertical light gradient + per-row streaks + fine grain
+const plateTex=document.createElement('canvas'); plateTex.width=640; plateTex.height=210;
+(function buildPlateTex(){
+  const p=plateTex.getContext('2d');
+  const gr=p.createLinearGradient(0,40,0,210);
+  gr.addColorStop(0,'#7d8590'); gr.addColorStop(0.42,'#4c535e'); gr.addColorStop(1,'#1f232a');
+  p.fillStyle=gr; p.fillRect(0,0,640,210);
+  const img=p.getImageData(0,0,640,210), d=img.data;
+  let seed=7; const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647)-0.5;
+  for (let y=0;y<210;y++){
+    const row=rnd()*7;
+    for (let x=0;x<640;x++){
+      const i=(y*640+x)*4, n=row+rnd()*4;
+      d[i]+=n; d[i+1]+=n; d[i+2]+=n;
+    }
+  }
+  p.putImageData(img,0,0);
+})();
 function rrect(x,y,w,h,r){ dc.beginPath(); dc.moveTo(x+r,y); dc.arcTo(x+w,y,x+w,y+h,r); dc.arcTo(x+w,y+h,x,y+h,r); dc.arcTo(x,y+h,x,y,r); dc.arcTo(x,y,x+w,y,r); dc.closePath(); }
 function rivet(x,y){ const g=dc.createRadialGradient(x-2,y-2,1,x,y,6); g.addColorStop(0,'#eef1f5'); g.addColorStop(1,'#444a54'); dc.beginPath(); dc.arc(x,y,6,0,Math.PI*2); dc.fillStyle=g; dc.fill(); }
 function gauge(x,y,r,value,max,label,opts={}){
   const d=dc, a0=Math.PI*0.75, sw=Math.PI*1.5;
   const ang=v=>a0+sw*Math.max(0,Math.min(1,v/max));
   let g=d.createRadialGradient(x-r*0.3,y-r*0.4,r*0.2,x,y,r+8);
-  g.addColorStop(0,'#f3f5f8'); g.addColorStop(0.55,'#9aa2ad'); g.addColorStop(1,'#333942');
+  g.addColorStop(0,'#ffffff'); g.addColorStop(0.3,'#8e96a2'); g.addColorStop(0.55,'#3a4048'); g.addColorStop(0.8,'#c9d0da'); g.addColorStop(1,'#262a31');
   d.beginPath(); d.arc(x,y,r+8,0,Math.PI*2); d.fillStyle=g; d.fill();
   g=d.createRadialGradient(x,y-r*0.2,r*0.1,x,y,r);
   g.addColorStop(0,'#323843'); g.addColorStop(1,'#0e1115');
@@ -549,8 +567,9 @@ function gauge(x,y,r,value,max,label,opts={}){
   rrect(x-r*0.32,y+r*0.42,r*0.64,r*0.24,3); d.fillStyle='#05070a'; d.fill();
   d.fillStyle='#7dff9e'; d.font=`bold ${Math.round(r*0.2)}px monospace`;
   d.fillText(String(Math.round(value)), x, y+r*0.55);
-  d.fillStyle='#b8c4d4'; d.font=`bold ${Math.max(9,Math.round(r*0.15))}px Arial`;
-  d.fillText(label, x, y+r*0.76);
+  if (r>=30){ d.save(); d.font=`bold ${Math.max(9,Math.round(r*0.15))}px Arial`;
+  d.fillStyle='rgba(0,0,0,0.7)'; d.fillText(label, x, y+r*0.76+1);
+  d.fillStyle='#c4cedb'; d.fillText(label, x, y+r*0.76); d.restore(); }
   // needle with shadow and hub
   const an=ang(value);
   d.save(); d.shadowColor='rgba(0,0,0,0.6)'; d.shadowBlur=4; d.shadowOffsetY=2;
@@ -583,12 +602,12 @@ function drawDash(){
   const d=dc; d.clearRect(0,0,640,210);
   let g=d.createLinearGradient(0,44,0,206);
   g.addColorStop(0,'#737a86'); g.addColorStop(0.45,'#464d58'); g.addColorStop(1,'#22262d');
-  d.save(); d.shadowColor='rgba(0,0,0,0.7)'; d.shadowBlur=18; d.shadowOffsetY=8;
-  rrect(4,44,632,162,16); d.fillStyle=g; d.fill(); d.restore();
-  rrect(4,44,632,162,16); d.fillStyle=g; d.fill(); d.lineWidth=3; d.strokeStyle='#101216'; d.stroke();
-  d.save(); rrect(4,44,632,162,16); d.clip();
-  for (let y=48;y<206;y+=3){ d.fillStyle='rgba(255,255,255,0.03)'; d.fillRect(4,y,632,1); }
-  d.restore();
+  d.save(); d.shadowColor='rgba(0,0,0,0.75)'; d.shadowBlur=18; d.shadowOffsetY=8;
+  rrect(4,44,632,162,16); d.fillStyle='#2a2e35'; d.fill(); d.restore();
+  d.save(); rrect(4,44,632,162,16); d.clip(); d.drawImage(plateTex,0,0); d.restore();
+  rrect(4,44,632,162,16); d.lineWidth=3; d.strokeStyle='#0b0d10'; d.stroke();
+  rrect(6,46,628,158,14); d.lineWidth=2; d.strokeStyle='rgba(255,255,255,0.22)'; d.stroke();
+  rrect(12,52,616,146,10); d.lineWidth=2; d.strokeStyle='rgba(0,0,0,0.45)'; d.stroke();
   rrect(14,54,612,142,12); d.lineWidth=2; d.strokeStyle='rgba(255,255,255,0.14)'; d.stroke();
   g=d.createLinearGradient(0,6,0,70); g.addColorStop(0,'#8a919c'); g.addColorStop(1,'#3b414b');
   d.beginPath(); d.moveTo(176,70); d.lineTo(206,8); d.lineTo(434,8); d.lineTo(464,70); d.closePath();

@@ -708,6 +708,31 @@ function buildStatic(){
   for (const s of [-34,34]){
     R(g,s-0.5,-400,1,400,'#2b2f36'); R(g,-400,s-0.5,400,1,'#2b2f36');
   }
+  // lane arrows on each arm: inbound lane points into the junction, outbound lane points away from it
+  const roadArrow=(ax,ay,dx,dy)=>{
+    for (let u=-4;u<=3.5;u+=0.5) for (let v=-2.5;v<=2.5;v+=0.5){
+      const stem = u<=1 && Math.abs(v)<=0.45;
+      const head = u>1 && Math.abs(v)<=(3.5-u)*0.9+0.2;
+      if (!stem && !head) continue;
+      R(g, ax+dx*u-dy*v-0.25, ay+dy*u+dx*v-0.25, 0.5, 0.5, 'rgba(240,240,232,0.85)');
+    }
+  };
+  for (const d of DIRS){
+    if (S.mode==='tjunction' && d==='N') continue;
+    const inP=rot({x:-14,y:-70},ROT[d]), inD=rot({x:0,y:1},ROT[d]);
+    const outP=rot({x:14,y:-70},ROT[d]), outD=rot({x:0,y:-1},ROT[d]);
+    roadArrow(inP.x,inP.y,inD.x,inD.y);
+    roadArrow(outP.x,outP.y,outD.x,outD.y);
+  }
+  // oil stains and worn patches on the lanes
+  for (const d of DIRS){
+    if (S.mode==='tjunction' && d==='N') continue;
+    for (let dist=50;dist<=125;dist+=6) for (const lane of [-14,14]){
+      const p=rot({x:lane,y:-dist},ROT[d]), h=hsh(p.x*2.3+7,p.y*1.7+3);
+      if (h>0.72) R(g,p.x-1,p.y-0.6,2,1.2,'rgba(15,17,22,0.5)');
+      else if (h<0.08) R(g,p.x-1.5,p.y-0.8,3,1.6,'rgba(70,74,82,0.35)');
+    }
+  }
   // zebra crossings and stop lines
   for (let i=0;i<11;i++){
     const p=-34+i*6+1;

@@ -480,6 +480,8 @@ function buildStatic(){
   for (let x=-130;x<130;x+=3) for (let y=-130;y<130;y+=3){
     const v=hsh(x,y);
     if (v<0.3) R(g,x,y,1.5,1.5,'#5ea84c'); else if (v>0.9) R(g,x,y,1.5,1.5,'#3c8534');
+    if (v>0.55 && v<0.62) R(g,x+1,y,0.6,2,'#2f6e2c');                                    // grass tufts
+    if (v>0.985) C(g,x+1,y+1,0.9,['#ffd84a','#ffffff','#ff7aa8'][(x*7+y*3+400)%3]);      // wildflowers
   }
   // sidewalks, then roads on top
   R(g,-38,-400,76,800,'#cfc8b6'); R(g,-400,-38,800,76,'#cfc8b6');

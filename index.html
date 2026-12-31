@@ -126,7 +126,7 @@ function newState(mode){
     sig[d] = {red:!g, yellow:false, green:g, blink:null};
   }
   return {mode, running:false, over:false, dir:'N', score:0, crashes:0, passed:0, level:1,
-          signals:sig, cars:[], fx:[], t:0, spawn:0.5, nextEm:12, note:'', noteT:0, best:store.get('best-'+mode)};
+          signals:sig, cars:[], fx:[], pops:[], flash:0, t:0, spawn:0.5, nextEm:12, note:'', noteT:0, best:store.get('best-'+mode)};
 }
 S = newState('junction');
 
@@ -288,6 +288,9 @@ function update(dt){
   if (S.mode!=='roundabout') collide(0); else collide(1);
   S.cars = S.cars.filter(c => c.s<c.path.len && !(c.wreck<0));
   for (const p of S.fx) { p.x+=p.vx*dt; p.y+=p.vy*dt; p.z+=p.vz*dt; p.life-=dt; }
+  for (const p of S.pops) p.life-=dt;
+  S.pops = S.pops.filter(p=>p.life>0);
+  S.flash = Math.max(0, S.flash-dt);
   S.fx = S.fx.filter(p=>p.life>0);
   if (S.crashes>=MAX_CRASHES) gameOver();
 }
@@ -300,6 +303,8 @@ function collide(){
     if (Math.hypot(a.x-b.x,a.y-b.y)>=12) continue;
     a.wreck=b.wreck=4; a.done=b.done=true;
     S.crashes++; S.score=Math.max(0,S.score-25); beep(140,.3,'sawtooth');
+    S.flash=0.45; note('תאונה! ‎-25 נקודות');
+    S.pops.push({x:(a.x+b.x)/2, y:(a.y+b.y)/2-6, life:1.6, text:'💥 תאונה! -25'});
     for (let k=0;k<14;k++) S.fx.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:6,vx:(Math.random()-.5)*90,vy:(Math.random()-.5)*90,vz:(Math.random()-.3)*40,life:.5});
   }
 }
@@ -512,6 +517,8 @@ function drawCar(g,c){
   const horiz=c.ux!==0, k=1.3, L=c.len*k, Wd=c.wid*k;
   const w=horiz?L:Wd, h=horiz?Wd:L, x=c.x-w/2, y=c.y-h/2;
   R(g,x+1,y+1.4,w,h,'rgba(10,20,10,0.4)');           // shadow
+  if (horiz){ for (const wx of [w*0.2,w*0.74]) { R(g,x+wx,y-1,w*0.16,1.2,'#0b0d10'); R(g,x+wx,y+h-0.2,w*0.16,1.2,'#0b0d10'); } }
+  else { for (const wy of [h*0.2,h*0.74]) { R(g,x-1,y+wy,1.2,h*0.16,'#0b0d10'); R(g,x+w-0.2,y+wy,1.2,h*0.16,'#0b0d10'); } }   // wheels
   R(g,x-0.6,y-0.6,w+1.2,h+1.2,'#111419');            // dark outline like the reference art
   const body = (c.type==='police'||c.type==='ambulance') ? '#f5f7fa' : c.type==='fire' ? '#d43a33' : c.color;
   R(g,x,y,w,h,body);
@@ -543,7 +550,10 @@ function drawCar(g,c){
     if (horiz) R(g,x+w*0.12,c.y-0.3,w*0.7,0.6,'#ffe07a'); else R(g,c.x-0.3,y+h*0.12,0.6,h*0.7,'#ffe07a');
     R(g,c.x-1.2,c.y-1.2,2.4,2.4,flash?'#ff3b30':'#ffd23a');
   }
-  if (c.wreck>0) C(g,c.x,c.y,Math.max(w,h)*0.6,'rgba(255,140,30,0.35)');
+  if (c.wreck>0){
+    C(g,c.x,c.y,Math.max(w,h)*0.6,'rgba(255,140,30,0.35)');
+    for (let k=0;k<8;k++){ const a=k/8*Math.PI*2+S.t*3, r=Math.max(w,h)*0.55+ (Math.sin(S.t*12+k)+1)*2; R(g,c.x+Math.cos(a)*r-1,c.y+Math.sin(a)*r-1,2,2,k%2?'#ffd166':'#ff3b30'); }
+  }
   if (c.type!=='car' && !c.done){
     const f=Math.max(0,c.left/TYPES[c.type].time), by=c.y-Math.max(w,h)/2-3;
     R(g,c.x-6,by,12,1.4,'#111');
@@ -588,6 +598,13 @@ function render(){
   }
   if (night) nightPass();
   drawTags(cx);
+  if (S.flash>0){ cx.fillStyle=`rgba(255,40,40,${S.flash*0.7})`; cx.fillRect(0,0,W,H); }
+  for (const p of S.pops){
+    const a=Math.min(1,p.life), px=X(p.x), py=Y(p.y)-(1.6-p.life)*18;
+    cx.font=`bold ${Math.round(13*sc)}px Arial`; cx.textAlign='center';
+    cx.lineWidth=Math.max(2,3*sc); cx.strokeStyle=`rgba(20,0,0,${a})`; cx.strokeText(p.text,px,py);
+    cx.fillStyle=`rgba(255,226,120,${a})`; cx.fillText(p.text,px,py);
+  }
 }
 cv.addEventListener('pointerdown',e=>{
   const r=cv.getBoundingClientRect(), bx=(e.clientX-r.left)/r.width*W, by=(e.clientY-r.top)/r.height*H;

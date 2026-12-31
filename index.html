@@ -297,10 +297,11 @@ function update(dt){
       if (c.left<=0 && !c.late) { c.late=true; S.score=Math.max(0,S.score-20); note(TYPES[c.type].name+' התעכב/ה! ‎-20'); }
     }
     let speed = c.speed * (S.signals[c.dir].blink==='yellow' && c.s<SPAWN+30 && c.path.stopAt!==null ? 0.6 : 1);
+    if (S.mode==='roundabout' && onRingProper(c)) speed = Math.min(speed, TYPES.car.speed);   // everyone circulates at the same speed, so nobody overtakes on the ring
     let stop = (S.mode==='roundabout' && inRing(c)) ? false : blockedAhead(c);   // ring/exit traffic keeps moving
     const st=c.path.stopAt;
     // roundabout yield: keep checking the gap while approaching, not only at the line
-    if (!stop && S.mode==='roundabout' && st!==null && c.s<st && !(S.signals[c.dir].green || S.signals[c.dir].blink==='green') && S.signals[c.dir].red===false && !entryClear(c)) stop=true;
+    if (!stop && S.mode==='roundabout' && !inRing(c) && st!==null && c.s>=st-20 && c.s<c.path.ringFrom && (S.signals[c.dir].yellow || S.signals[c.dir].blink==='yellow') && !gapOK(c)) stop=true;   // yield: wait for a safe gap in the ring
     if (!stop && S.mode==='roundabout' && st!==null && c.s<st && (S.signals[c.dir].red||!(S.signals[c.dir].green||S.signals[c.dir].blink==='green'||S.signals[c.dir].yellow||S.signals[c.dir].blink==='yellow'))) stop=true;
     if (!stop && st!==null) {
       const front=c.s+c.len/2;
@@ -336,6 +337,21 @@ function update(dt){
   if (S.crashes>=MAX_CRASHES) gameOver();
 }
 
+// gap acceptance: a yielding car may enter only if no circulating car reaches its entry point too soon
+function gapOK(c){
+  const e=c.path.entry, ap=Math.atan2(e.y,e.x), tc=(c.path.ringFrom - c.s)/c.speed;
+  const arcTo=(ax,ay)=>((Math.atan2(ay,ax)-ap)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)*RING;
+  for (const o of S.cars){
+    if (o===c || o.wreck>0) continue;
+    let t;
+    if (onRingProper(o)) t = arcTo(o.x,o.y)/TYPES.car.speed;                                   // already circulating
+    else if (o.path.ringFrom!=null && !inRing(o) && !o.stopped && o.path.entry)                  // about to join the ring elsewhere
+      t = (o.path.ringFrom - o.s)/o.speed + arcTo(o.path.entry.x,o.path.entry.y)/TYPES.car.speed;
+    else continue;
+    if (t < tc + 0.7) return false;
+  }
+  return true;
+}
 function onRingProper(c){ return c.path.ringFrom!=null && c.s>=c.path.ringFrom && c.s<c.path.ringTo; }
 function collide(){
   for (let i=0;i<S.cars.length;i++) for (let j=i+1;j<S.cars.length;j++) {

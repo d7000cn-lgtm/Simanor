@@ -249,6 +249,7 @@ const inBox = c => Math.abs(c.x)<34 && Math.abs(c.y)<34 && c.z<6;
 // roundabout: entering cars give way to anything already in the ring near their entry point
 function entryClear(c){
   const e=c.path.entry;
+  // ring traffic arriving within a car's commit distance blocks the entry (a car past the line cannot stop)
   return !S.cars.some(o=>o!==c && inRing(o) && Math.hypot(o.x-e.x,o.y-e.y)<45);   // ring AND exiting traffic
 }
 function canEnter(c){
@@ -335,12 +336,13 @@ function update(dt){
   if (S.crashes>=MAX_CRASHES) gameOver();
 }
 
+function onRingProper(c){ return c.path.ringFrom!=null && c.s>=c.path.ringFrom && c.s<c.path.ringTo; }
 function collide(){
   for (let i=0;i<S.cars.length;i++) for (let j=i+1;j<S.cars.length;j++) {
     const a=S.cars[i], b=S.cars[j];
-    if (a.lane===b.lane || a.wreck>0 || b.wreck>0 || Math.abs(a.z-b.z)>6) continue;
-    if (S.mode==='roundabout' && inRing(a) && inRing(b)) continue; // ring traffic does not crash into itself
-    if (Math.hypot(a.x-b.x,a.y-b.y)>=12) continue;
+    if (a.wreck>0 || b.wreck>0 || Math.abs(a.z-b.z)>6) continue;
+    if (S.mode==='roundabout' && inRing(a) && inRing(b)) continue;   // ring and exit traffic: kept apart by the entry gate
+    if (Math.hypot(a.x-b.x,a.y-b.y) >= Math.max(13, 0.8*(a.len+b.len)/2)) continue;   // overlapping bodies = crash
     a.wreck=b.wreck=4; a.done=b.done=true;
     S.crashes++; S.score=Math.max(0,S.score-25); beep(140,.3,'sawtooth');
     S.flash=0.45; note('תאונה! ‎-25 נקודות'); S.lvlCrashes++;
@@ -573,42 +575,47 @@ function signalHead(g,d){
     } else C(g,px-0.4,py+dy-0.5,0.5,'#ffffff14');
   });
 }
+function rr(g,x,y,w,h,r,col){
+  g.fillStyle=col; g.beginPath();
+  if (g.roundRect) g.roundRect(X(x),Y(y),Math.max(1,w*sc),Math.max(1,h*sc),Math.max(0.5,r*sc)); else g.rect(X(x),Y(y),Math.max(1,w*sc),Math.max(1,h*sc));
+  g.fill();
+}
 function drawCar(g,c){
   const horiz=c.ux!==0, k=1.3, L=c.len*k, Wd=c.wid*k;
   const w=horiz?L:Wd, h=horiz?Wd:L, x=c.x-w/2, y=c.y-h/2;
-  R(g,x+1,y+1.4,w,h,'rgba(10,20,10,0.4)');           // shadow
-  if (horiz){ for (const wx of [w*0.2,w*0.74]) { R(g,x+wx,y-1,w*0.16,1.2,'#0b0d10'); R(g,x+wx,y+h-0.2,w*0.16,1.2,'#0b0d10'); } }
-  else { for (const wy of [h*0.2,h*0.74]) { R(g,x-1,y+wy,1.2,h*0.16,'#0b0d10'); R(g,x+w-0.2,y+wy,1.2,h*0.16,'#0b0d10'); } }   // wheels
-  R(g,x-0.6,y-0.6,w+1.2,h+1.2,'#111419');            // dark outline like the reference art
+  const fwdPos = horiz ? c.ux>0 : c.uy>0;
+  // u: 0..1 from back to front along the car; v: 0..1 across it
+  const AR=(u,uw,v,vh,col,r)=>{
+    const us = fwdPos ? u : 1-(u+uw);
+    if (horiz) rr(g,x+us*w,y+v*h,uw*w,vh*h,r,col); else rr(g,x+v*w,y+us*h,vh*w,uw*h,r,col);
+  };
   const body = (c.type==='police'||c.type==='ambulance') ? '#f5f7fa' : c.type==='fire' ? '#d43a33' : c.color;
-  R(g,x,y,w,h,body);
-  if (horiz){
-    R(g,x,y+h*0.62,w,h*0.38,shadeHex(body,0.82));
-    const fx = c.ux>0 ? x+w*0.66 : x+w*0.1, bx = c.ux>0 ? x+w*0.12 : x+w*0.66;
-    R(g,fx,y+h*0.15,w*0.24,h*0.7,'#3c6e91'); R(g,fx+w*0.05,y+h*0.25,w*0.14,h*0.2,'#a9dcf5');
-    R(g,bx,y+h*0.2,w*0.2,h*0.6,'#2c4f69');
-    const lx = c.ux>0 ? x+w-0.8 : x+0.8, tx = c.ux>0 ? x+0.8 : x+w-0.8;
-    C(g,lx,y+h*0.28,0.9,'#fff3a6'); C(g,lx,y+h*0.72,0.9,'#fff3a6');
-    C(g,tx,y+h*0.28,0.8,'#ff3b30'); C(g,tx,y+h*0.72,0.8,'#ff3b30');
-  } else {
-    R(g,x+w*0.62,y,w*0.38,h,shadeHex(body,0.82));
-    const fy = c.uy>0 ? y+h*0.66 : y+h*0.1, by = c.uy>0 ? y+h*0.12 : y+h*0.66;
-    R(g,x+w*0.15,fy,w*0.7,h*0.24,'#3c6e91'); R(g,x+w*0.25,fy+h*0.05,w*0.5,h*0.14,'#a9dcf5');
-    R(g,x+w*0.2,by,w*0.6,h*0.2,'#2c4f69');
-    const ly = c.uy>0 ? y+h-0.8 : y+0.8, ty = c.uy>0 ? y+0.8 : y+h-0.8;
-    C(g,x+w*0.28,ly,0.9,'#fff3a6'); C(g,x+w*0.72,ly,0.9,'#fff3a6');
-    C(g,x+w*0.28,ty,0.8,'#ff3b30'); C(g,x+w*0.72,ty,0.8,'#ff3b30');
-  }
+  const rad = Math.min(w,h)*0.32;
+  rr(g,x+1,y+1.6,w,h,rad,'rgba(8,20,10,0.38)');                       // soft shadow
+  for (const v of [0.14,0.7]) { AR(0.16,0.16,v-0.07,0.14,'#0b0d10',0.5); AR(0.68,0.16,v-0.07,0.14,'#0b0d10',0.5); }   // wheels
+  rr(g,x-0.5,y-0.5,w+1,h+1,rad+0.5,'#0d0f14');                         // outline
+  rr(g,x,y,w,h,rad,body);
+  AR(0,1,0.72,0.28,'rgba(0,0,0,0.2)',1);                              // lower shade
+  AR(0.04,0.92,0.06,0.2,'rgba(255,255,255,0.32)',1);                   // top highlight
+  AR(0.3,0.42,0.14,0.72,'#1c2b38',1.2);                                // cabin frame
+  AR(0.33,0.36,0.2,0.6,'#7bbfe0',1);                                   // side glass
+  AR(0.6,0.1,0.2,0.6,'#a9dcf5',1);                                     // front window
+  AR(0.32,0.08,0.2,0.6,'#5f9fc2',1);                                   // back window
+  AR(0.36,0.16,0.26,0.12,'rgba(255,255,255,0.6)',0.5);                 // glass reflection
+  AR(0.5,0.012,0.08,0.84,'rgba(0,0,0,0.25)',0);                        // door seam
+  AR(0.93,0.07,0.1,0.2,'#fff3a6',0.8); AR(0.93,0.07,0.7,0.2,'#fff3a6',0.8);   // headlights
+  AR(0,0.07,0.1,0.2,'#ff3b30',0.8); AR(0,0.07,0.7,0.2,'#ff3b30',0.8);         // taillights
   const flash=Math.floor(S.t*6)%2;
   if (c.type==='police'){
-    R(g,x,c.y-h*0.5+h*0.42,w,h*0.16,'#1f5fbf');
-    R(g,c.x-1.6,c.y-0.9,1.6,1.8,flash?'#ff3b30':'#1a84ff');
-    R(g,c.x,c.y-0.9,1.6,1.8,flash?'#1a84ff':'#ff3b30');
+    AR(0,1,0.45,0.1,'#1f5fbf',0);
+    AR(0.44,0.12,0.4,0.2,flash?'#ff3b30':'#1a84ff',1);
+    AR(0.44,0.12,0.4,0.2,flash?'#1a84ff':'#ff3b30',1);
   } else if (c.type==='ambulance'){
-    R(g,c.x-0.6,c.y-2.6,1.2,5.2,'#e03a3e'); R(g,c.x-2.6,c.y-0.6,5.2,1.2,'#e03a3e');
+    AR(0,1,0.44,0.1,'#e03a3e',0);
+    AR(0.3,0.14,0.3,0.4,'#e03a3e',1);
   } else if (c.type==='fire'){
-    if (horiz) R(g,x+w*0.12,c.y-0.3,w*0.7,0.6,'#ffe07a'); else R(g,c.x-0.3,y+h*0.12,0.6,h*0.7,'#ffe07a');
-    R(g,c.x-1.2,c.y-1.2,2.4,2.4,flash?'#ff3b30':'#ffd23a');
+    AR(0.08,0.84,0.44,0.08,'#ffe07a',0);
+    AR(0.44,0.14,0.36,0.28,flash?'#ff3b30':'#ffd23a',1);
   }
   if (c.wreck>0){
     C(g,c.x,c.y,Math.max(w,h)*0.6,'rgba(255,140,30,0.35)');

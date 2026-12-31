@@ -313,11 +313,13 @@ function buildGround(){ buildStatic(); }
 
 /* ----- static city (drawn once per resize / mode change) ----- */
 function tree(g,x,y,r){
-  C(g,x+0.9,y+1.3,r+0.4,'rgba(10,30,12,0.4)');
-  C(g,x,y,r+0.7,'#15301a');
-  C(g,x,y,r,'#2d6e2e');
-  C(g,x-r*0.25,y-r*0.25,r*0.62,'#4c9a46');
-  C(g,x-r*0.42,y-r*0.42,r*0.24,'#86cc70');
+  C(g,x+r*0.35,y+r*0.55,r*1.08,'rgba(8,24,10,0.45)');   // cast shadow, offset to the south-east
+  C(g,x,y,r+0.7,'#163a1c');
+  C(g,x,y,r,'#2f7231');
+  C(g,x+r*0.3,y+r*0.3,r*0.78,'#255c28');                 // shaded lower-right
+  C(g,x-r*0.22,y-r*0.22,r*0.6,'#4f9d49');
+  C(g,x-r*0.4,y-r*0.42,r*0.26,'#8fd27a');
+  for (let k=0;k<5;k++){ const a=hsh(x*3+k,y)*6.28; C(g,x+Math.cos(a)*r*0.5,y+Math.sin(a)*r*0.5,0.5,'#1d4a22'); }
 }
 function house(g,x,y,w,h,v){
   const roofs=['#b5543c','#8c5a3a','#c0392b','#6f7d8a','#a46d43'];
@@ -326,15 +328,23 @@ function house(g,x,y,w,h,v){
   R(g,x,y,w,h/2,shadeHex(c,1.15));
   R(g,x,y+h/2,w,h/2,shadeHex(c,0.85));
   R(g,x,y+h/2-0.4,w,0.8,'#3a2a20');
-  for (let k=3;k<w-2;k+=6){ R(g,x+k,y+h/2+1.5,1.4,1.4,'#f6e7a8'); if (hsh(x+k,y)>0.45) WIN.push([x+k+0.2,y+h/2+1.7]); }
+  R(g,x+w*0.72,y+1,2.4,h*0.28,'#6b5a52'); R(g,x+w*0.72,y+1,2.4,0.8,'#8d7b72');   // chimney
+  R(g,x+w/2-1.6,y+h-4.6,3.2,4.6,'#5a3b28'); R(g,x+w/2+0.9,y+h-2.4,0.6,0.6,'#f2d26b'); // door
+  for (let k=3;k<w-2;k+=6){
+    if (Math.abs(k+1.5-w/2)<2.5) continue;
+    R(g,x+k,y+h/2+1.2,3,2.6,'#2a2620'); R(g,x+k+0.4,y+h/2+1.6,2.2,1.8,hsh(x+k,y)>0.45?'#f6e7a8':'#6fa6c4');
+    R(g,x+k-0.4,y+h/2+3.8,3.8,0.5,'#d9cfb8');
+    if (hsh(x+k,y)>0.45) WIN.push([x+k+0.2,y+h/2+1.7]);
+  }
 }
 function apartment(g,x,y,w,h,v){
   const wall=['#cbb89a','#d8cdb9','#b6b0c6','#a7c2c6'][Math.floor(v*4)%4];
   R(g,x-0.6,y-0.6,w+1.2,h+1.2,'#2b2f36');
   R(g,x,y,w,h,wall);
   for (let i=0;i<3;i++) for (let j=0;j<3;j++){
-    R(g,x+3.5+i*6.6,y+3.5+j*6.6,3.2,3.2,'#8b909a');
-    R(g,x+4.2+i*6.6,y+4.2+j*6.6,1.6,1.6,'#4f5661');
+    R(g,x+3.5+i*6.6,y+3.5+j*6.6,3.2,3.2,'#2a2e36');
+    R(g,x+4.0+i*6.6,y+4.0+j*6.6,2.4,2.4,'#5b6676');
+    R(g,x+3.5+i*6.6,y+6.4+j*6.6,3.2,0.5,'#e8e2d0');              // balcony rail
     if (hsh(x+i,y+j)>0.5) WIN.push([x+3.5+i*6.6+0.8,y+3.5+j*6.6+0.8]);
   }
 }
@@ -343,6 +353,8 @@ function shop(g,x,y,w,h,v){
   R(g,x,y,w,h,['#d9c9a3','#c7d3dc','#e4d2c3'][Math.floor(v*3)%3]);
   R(g,x+1,y+h-6,w-2,4.2,'#d64541');
   for (let k=0;k<(w-2)/3;k++) if (k%2) R(g,x+1+k*3,y+h-6,1.5,4.2,'#f7f3ea');
+  for (let k=0;k<(w-2)/3;k++) R(g,x+1+k*3,y+h-1.8,1.5,0.9,k%2?'#f7f3ea':'#d64541');   // scalloped awning edge
+  R(g,x+w/2-2,y+h-3,4,3,'#2a2f38'); R(g,x+w/2-1.2,y+h-2.4,2.4,1.6,'#b7d8ea');       // door
   R(g,x+2,y+2,w-4,2,'#3b4452');
 }
 function tower(g,x,y,w,h){
@@ -373,6 +385,12 @@ function buildStatic(){
   // sidewalks, then roads on top
   R(g,-38,-400,76,800,'#cfc8b6'); R(g,-400,-38,800,76,'#cfc8b6');
   R(g,-34,-400,68,800,'#474c55'); R(g,-400,-34,800,68,'#474c55');
+  // asphalt speckle and paving joints
+  for (let x=-130;x<130;x+=2) for (let y=-130;y<130;y+=2){
+    const inRoadX=Math.abs(x)<34, inRoadY=Math.abs(y)<34, v=hsh(x*5+1,y*3+2);
+    if (inRoadX||inRoadY){ if (v<0.35) R(g,x,y,1,1,'#3e434c'); else if (v>0.85) R(g,x,y,1,1,'#555b65'); }
+    else if (((x%8)+8)%8===0 || ((y%8)+8)%8===0) R(g,x,y,1,1,'#b9b29e');
+  }
   // lane markings
   for (let t=-130;t<130;t+=7) if (Math.abs(t)>34){ R(g,t,-0.6,3.5,1.2,'#f0e6a0'); R(g,-0.6,t,1.2,3.5,'#f0e6a0'); }
   // curb edge lines
@@ -384,6 +402,7 @@ function buildStatic(){
     const p=-34+i*6+1;
     R(g,p,-41,3,5,'#ecebe4'); R(g,p,36,3,5,'#ecebe4');
     R(g,36,p,5,3,'#ecebe4'); R(g,-41,p,5,3,'#ecebe4');
+    R(g,p,-41,3,0.8,'#c9c6b8'); R(g,p,36,3,0.8,'#c9c6b8');   // stripe edge shading
   }
   R(g,-34,-45,34,2,'#ffffff'); R(g,0,43,34,2,'#ffffff'); R(g,43,-34,2,34,'#ffffff'); R(g,-45,0,2,34,'#ffffff');
 
@@ -418,14 +437,21 @@ function buildStatic(){
 /* ----- dynamic parts ----- */
 function signalHead(g,d){
   const [px,py]=POSTS[d], s=S.signals[d], active=S.dir===d;
-  R(g,px-0.6,py-0.6,1.2,1.2,'#6b7280');
+  R(g,px-0.9,py-0.9,1.8,1.8,'#4b5260');                       // pole base
+  R(g,px-3.9,py-6.9,7.8,12.9,'#0d0f13');                       // outer housing
   R(g,px-3.6,py-6.6,7.2,12.2,active?'#2d5f9a':'#1d2129');
   R(g,px-3.6,py-6.6,7.2,0.9,'#6a7385');
+  R(g,px-3.6,py-6.6,0.6,12.2,'#ffffff1f');                     // lit left edge
+  R(g,px-3.6,py-7.9,7.2,1.2,'#0d0f13'); R(g,px-4.2,py-8.4,8.4,0.9,'#0d0f13');   // hood/visor
   [['red','#ff3b3f',-3.6],['yellow','#ffcc22',0],['green','#2ee57a',3.6]].forEach(([n,col,dy])=>{
     const on=!!lit(s,n);
-    C(g,px,py+dy,2.1,'#0b0d10');
-    C(g,px,py+dy,1.7,on?col:'#2a2f38');
-    if (on) C(g,px-0.5,py+dy-0.5,0.6,'#ffffffcc');
+    C(g,px,py+dy,2.2,'#05060a');
+    C(g,px,py+dy,1.9,'#3a404b');                               // rim
+    C(g,px,py+dy,1.6,on?col:'#23272f');
+    if (on){
+      C(g,px,py+dy,2.9,col+'33');                              // halo
+      C(g,px-0.5,py+dy-0.5,0.6,'#ffffffdd');
+    } else C(g,px-0.4,py+dy-0.5,0.5,'#ffffff14');
   });
 }
 function drawCar(g,c){
@@ -569,6 +595,8 @@ function dashSVG(){
     <radialGradient id="chrome" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".3" stop-color="#8e96a2"/><stop offset=".55" stop-color="#3a4048"/><stop offset=".8" stop-color="#c9d0da"/><stop offset="1" stop-color="#262a31"/></radialGradient>
     <radialGradient id="face" cx=".5" cy=".35" r=".7"><stop offset="0" stop-color="#323843"/><stop offset="1" stop-color="#0c0e12"/></radialGradient>
     <radialGradient id="rivet" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#f4f6f9"/><stop offset="1" stop-color="#3a4049"/></radialGradient>
+    <pattern id="brushed" width="6" height="3" patternUnits="userSpaceOnUse"><rect width="6" height="1" fill="#fff" fill-opacity=".05"/><rect y="2" width="6" height="1" fill="#000" fill-opacity=".1"/></pattern>
+    <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
     <filter id="blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4"/></filter>
     <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9 .035" numOctaves="2" seed="4"/><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 -1.6 1"/></filter>
   </defs>
@@ -576,7 +604,10 @@ function dashSVG(){
   <path d="M176 70 L206 8 L434 8 L464 70 Z" fill="url(#hood)" stroke="#0b0d10" stroke-width="3" stroke-linejoin="round"/>
   <rect x="4" y="44" width="632" height="162" rx="16" fill="url(#plate)" stroke="#0b0d10" stroke-width="3"/>
   <rect x="4" y="44" width="632" height="162" rx="16" fill="#fff" filter="url(#grain)" opacity=".16"/>
+  <rect x="4" y="44" width="632" height="162" rx="16" fill="url(#brushed)"/>
+  <rect x="4" y="44" width="632" height="60" rx="16" fill="url(#sheen)" opacity=".7"/>
   <rect x="6" y="46" width="628" height="158" rx="14" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="2"/>
+  <rect x="26" y="150" width="588" height="46" rx="8" fill="#000" fill-opacity=".22" stroke="#000" stroke-opacity=".35"/>
   <rect x="12" y="52" width="616" height="146" rx="10" fill="none" stroke="#000" stroke-opacity=".45" stroke-width="2"/>
   ${rivets}
   <rect x="39" y="84" width="10" height="86" rx="5" fill="#0b0d10"/>

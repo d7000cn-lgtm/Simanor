@@ -29,8 +29,8 @@ button.on{background:#2f5f99;border-color:#14283f #9ecaff #9ecaff #14283f}
 .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
 .grid4.five{grid-template-columns:repeat(5,1fr)}
 .signals{display:grid;grid-template-columns:62px repeat(3,1fr);gap:5px;background:linear-gradient(#4a515d,#262b33);border:3px solid;border-color:#c4ccd7 #05060a #05060a #c4ccd7;box-shadow:inset 0 0 0 2px #1a1e25,0 3px 0 #05060a;padding:5px}
-.lever{display:flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(#3a404b,#1d2129);padding:4px;border:2px solid;border-color:#aeb7c4 #05060a #05060a #aeb7c4;border-radius:8px;box-shadow:inset 0 2px 0 #ffffff26,inset 0 -2px 0 #0008,0 2px 0 #05060a}
-.bulb{width:38px;height:38px;border-radius:50%;border:4px solid;border-color:#e6ebf2 #3a4150 #3a4150 #e6ebf2;background:var(--c);filter:brightness(.28);padding:0;box-shadow:0 0 0 2px #05060a,inset 0 -4px 0 #0007,inset 0 3px 0 #fff3}
+.lever{display:flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(#3a404b,#1d2129);padding:4px;border:2px solid;border-color:#e3c67a #05060a #05060a #e3c67a;border-radius:8px;box-shadow:inset 0 2px 0 #ffffff26,inset 0 -2px 0 #0008,0 2px 0 #05060a}
+.bulb{width:38px;height:38px;border-radius:50%;border:4px solid;border-color:#f3d68a #5a4218 #5a4218 #f3d68a;background:radial-gradient(circle at 35% 30%,#fff6 0,var(--c) 40%,#0009 100%);filter:brightness(.28);padding:0;box-shadow:0 0 0 2px #05060a,inset 0 -4px 0 #0007,inset 0 3px 0 #fff3}
 .bulb.lit{filter:none;box-shadow:0 0 12px var(--c)}
 .track{position:relative;width:34px;height:70px;touch-action:none;cursor:pointer}
 .track::after{content:"";position:absolute;right:-2px;top:6px;bottom:6px;width:5px;background:repeating-linear-gradient(#8c95a3 0 1px,transparent 1px 7px);opacity:.55}
@@ -298,6 +298,10 @@ const inRing = c => c.path.ringFrom!==null && c.s>=c.path.ringFrom-2;
 
 function update(dt){
   S.t+=dt; S.noteT-=dt; S.spawn-=dt; S.nextEm-=dt;
+  for (const d in S.signals){                                   // finish red+yellow -> green
+    const s=S.signals[d];
+    if (s.pend && S.t>=s.pend.t){ s.red=false; s.yellow=false; s.green=true; s.pend=null; }
+  }
   updatePeds(dt);
   S.sirenT = (S.sirenT||0) - dt;
   if (S.cars.some(c=>c.type!=='car' && !c.done && !c.wreck) && S.sirenT<=0){
@@ -1018,11 +1022,11 @@ function gaugeSVG(g){
   s+=`<circle cx="${cx}" cy="${cy+4}" r="${r+12}" fill="#000" opacity=".5" filter="url(#blur)"/>`;
   s+=`<circle cx="${cx}" cy="${cy}" r="${r+14}" fill="#05060a" opacity=".85"/>`;
   s+=`<circle cx="${cx}" cy="${cy}" r="${r+11}" fill="none" stroke="#2a2f38" stroke-width="2"/>`;
-  s+=`<circle cx="${cx}" cy="${cy}" r="${r+9}" fill="url(#chrome)" stroke="#0b0d10" stroke-width="2"/>`;
+  s+=`<circle cx="${cx}" cy="${cy}" r="${r+9}" fill="url(#brass)" stroke="#2a1d07" stroke-width="2"/>`;
   s+=`<circle cx="${cx}" cy="${cy}" r="${r+4}" fill="#0c0e12"/>`;
   s+=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#face)"/>`;
   s+=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#dither)"/>`;
-  s+=`<circle cx="${cx}" cy="${cy}" r="${r+6}" fill="none" stroke="#3b424d" stroke-width="3" shape-rendering="crispEdges"/>`;
+  s+=`<circle cx="${cx}" cy="${cy}" r="${r+6}" fill="none" stroke="#8a6a2a" stroke-width="3" shape-rendering="crispEdges"/>`;
   const w=Math.max(3,r*0.1);
   s+=`<path d="${arcPath(cx,cy,r-8,A0,A0+SW*0.5)}" stroke="#3ccf70" stroke-width="${w}" fill="none"/>`;
   s+=`<path d="${arcPath(cx,cy,r-8,A0+SW*0.5,A0+SW*0.75)}" stroke="#f2c230" stroke-width="${w}" fill="none"/>`;
@@ -1049,8 +1053,9 @@ function dashSVG(){
     <linearGradient id="plate" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7d8590"/><stop offset=".42" stop-color="#4c535e"/><stop offset="1" stop-color="#1c2027"/></linearGradient>
     <linearGradient id="hood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a3abb6"/><stop offset="1" stop-color="#363b44"/></linearGradient>
     <radialGradient id="chrome" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".3" stop-color="#8e96a2"/><stop offset=".55" stop-color="#3a4048"/><stop offset=".8" stop-color="#c9d0da"/><stop offset="1" stop-color="#262a31"/></radialGradient>
+    <radialGradient id="brass" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff4cf"/><stop offset=".3" stop-color="#d9a93f"/><stop offset=".6" stop-color="#7a5a1c"/><stop offset=".85" stop-color="#e9c46a"/><stop offset="1" stop-color="#3d2c0c"/></radialGradient>
     <radialGradient id="face" cx=".5" cy=".35" r=".7"><stop offset="0" stop-color="#323843"/><stop offset="1" stop-color="#0c0e12"/></radialGradient>
-    <radialGradient id="rivet" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#f4f6f9"/><stop offset="1" stop-color="#3a4049"/></radialGradient>
+    <radialGradient id="rivet" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff1c2"/><stop offset="1" stop-color="#6b4f18"/></radialGradient>
     <pattern id="brushed" width="6" height="3" patternUnits="userSpaceOnUse"><rect width="6" height="1" fill="#fff" fill-opacity=".05"/><rect y="2" width="6" height="1" fill="#000" fill-opacity=".1"/></pattern>
     <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
     <filter id="blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4"/></filter>
@@ -1065,6 +1070,7 @@ function dashSVG(){
   </defs>
   <rect x="4" y="52" width="632" height="162" rx="16" fill="#000" opacity=".6" filter="url(#blur)"/>
   <path d="M176 70 L206 8 L434 8 L464 70 Z" fill="url(#hood)" stroke="#0b0d10" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M170 70 H470" stroke="url(#brass)" stroke-width="4" stroke-linecap="round"/>
   <rect x="4" y="44" width="632" height="162" rx="16" fill="url(#plate)" stroke="#0b0d10" stroke-width="3"/>
   <rect x="4" y="44" width="632" height="162" rx="16" fill="#fff" filter="url(#grain)" opacity=".16"/>
   <rect x="4" y="44" width="632" height="162" rx="16" fill="url(#brushed)"/>
@@ -1193,10 +1199,18 @@ function setSignal(color,val){
   if (!S.running) return;
   const cur=S.signals[S.dir];
   if (cur[color]===val && !cur.blink) return;
+  // red -> green: red and yellow light together for a moment, then green
+  if (val && color==='green' && cur.red && !cur.blink){
+    for (const d of [S.dir,OPP[S.dir]]){
+      const s=S.signals[d]; s.yellow=true; s.green=false; s.pend={t:S.t+1.2};
+    }
+    beep(460); return;
+  }
   for (const d of [S.dir,OPP[S.dir]]) {
-    const s=S.signals[d]; s.blink=null; s[color]=val;
-    if (val && color==='green') s.red=s.yellow=false;
-    else if (val) s.green=false;
+    const s=S.signals[d]; s.blink=null; s.pend=null; s[color]=val;
+    if (val && color==='green') s.red=s.yellow=false;      // green turns off red and yellow
+    else if (val && color==='yellow') s.green=false;        // yellow turns off green
+    else if (val && color==='red') s.green=s.yellow=false;  // red turns off green and yellow
   }
   beep({red:340,yellow:500,green:680}[color]);
 }

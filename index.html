@@ -22,8 +22,9 @@ html,body{height:100%;overflow:hidden;background:#101318;color:#eef3f8;font-fami
 button{font:700 13px system-ui,Arial,sans-serif;color:#eef3f8;background:linear-gradient(#5b626f,#363b45);border:3px solid;border-color:#7b8494 #20242c #20242c #7b8494;border-radius:8px;padding:7px 4px;cursor:pointer;touch-action:manipulation}
 button.on{background:#2f5f99;border-color:#14283f #9ecaff #9ecaff #14283f}
 .tl-house{display:flex;flex-direction:column;justify-content:space-around;align-items:center;gap:4px;padding:6px 4px;background:linear-gradient(#2a2e36,#12151a);border:3px solid #5a6170;border-radius:14px;box-shadow:inset 0 0 0 2px #0a0c0f}
-.tlb{display:block;width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#4a505b,#101216);border:3px solid #050608;box-shadow:inset 0 2px 3px #0008}
-.tlb.lit{background:radial-gradient(circle at 35% 30%,#fff 0,var(--c) 45%,#000 130%);box-shadow:0 0 12px var(--c)}
+.tlb{display:block;width:28px;height:28px;border-radius:50%;background:radial-gradient(circle at 34% 28%,#3a3f49 0,#15181e 60%,#07080a 100%);border:3px solid #9aa3b2;box-shadow:0 0 0 2px #05060a,inset 0 3px 4px #000c,0 2px 0 #05060a;position:relative;overflow:hidden}
+.tlb::after{content:"";position:absolute;left:18%;top:12%;width:44%;height:26%;border-radius:50%;background:linear-gradient(#ffffff55,#ffffff00)}
+.tlb.lit{background:radial-gradient(circle at 36% 30%,#fff 0,var(--c) 38%,color-mix(in srgb,var(--c) 45%,#000) 100%);box-shadow:0 0 0 2px #05060a,0 0 14px var(--c),0 0 4px var(--c)}
 .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
 .grid4.five{grid-template-columns:repeat(5,1fr)}
 .signals{display:grid;grid-template-columns:62px repeat(3,1fr);gap:5px;background:#3a404b;border:3px solid;border-color:#69727f #1c2027 #1c2027 #69727f;padding:5px}
@@ -48,6 +49,12 @@ button.on{background:#2f5f99;border-color:#14283f #9ecaff #9ecaff #14283f}
 .tl-lamp.green{--lc:#4ef08f;--ld:#14653a}
 .tl-help{font-size:12px;margin:0}
 .tjbtn{margin-top:4px}
+#splash{position:fixed;inset:0;background:#0b0d11;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;z-index:99;transition:opacity .4s}
+.sp-lamps{display:flex;flex-direction:column;gap:10px;background:#16191f;padding:14px;border-radius:20px;border:3px solid #05060a;box-shadow:inset 0 2px 0 #fff2}
+.sp-lamps span{width:40px;height:40px;border-radius:50%;background:#222;border:3px solid #05060a;animation:sp 1.8s infinite}
+.sp-lamps span:nth-child(2){animation-delay:.6s}.sp-lamps span:nth-child(3){animation-delay:1.2s}
+@keyframes sp{0%,33%{background:var(--c);box-shadow:0 0 18px var(--c)}34%,100%{background:#222;box-shadow:none}}
+.sp-title{font-size:26px;font-weight:900;color:#e7ecf3;letter-spacing:2px}
 #statsText{white-space:pre-line}
 .seg{display:flex;gap:6px;justify-content:center;margin-top:4px}
 .seg button{opacity:.55;min-width:0;padding:8px 12px}
@@ -63,6 +70,7 @@ button.on{background:#2f5f99;border-color:#14283f #9ecaff #9ecaff #14283f}
 </style>
 </head>
 <body>
+<div id="splash"><div class="sp-lamps"><span style="--c:#ff4a4a"></span><span style="--c:#ffcc22"></span><span style="--c:#2ee57a"></span></div><div class="sp-title">סימנור</div></div>
 <div class="app">
  <div class="map">
   <canvas id="map"></canvas>
@@ -139,7 +147,7 @@ function newState(mode){
     sig[d] = {red:!g, yellow:false, green:g, blink:null};
   }
   return {mode, running:false, over:false, dir:'N', score:0, crashes:0, passed:0, level:1,
-          signals:sig, density:readDensity(), cars:[], fx:[], pops:[], flash:0, t:0, spawn:0.5, nextEm:12, note:'', noteT:0, best:store.get('best-'+mode)};
+          signals:sig, density:readDensity(), lvlCrashes:0, lvlEm:0, cars:[], fx:[], pops:[], flash:0, t:0, spawn:0.5, nextEm:12, note:'', noteT:0, best:store.get('best-'+mode)};
 }
 S = newState('junction');
 
@@ -273,6 +281,10 @@ const inRing = c => c.path.ringFrom!==null && c.s>=c.path.ringFrom-2;
 
 function update(dt){
   S.t+=dt; S.noteT-=dt; S.spawn-=dt; S.nextEm-=dt;
+  S.sirenT = (S.sirenT||0) - dt;
+  if (S.cars.some(c=>c.type!=='car' && !c.done && !c.wreck) && S.sirenT<=0){
+    S.sirenHi = !S.sirenHi; beep(S.sirenHi?930:690,.42,'sawtooth'); S.sirenT=0.5;
+  }
   if (S.spawn<=0) {
     spawnCar();
     S.spawn = Math.max(0.5, 1.2 - S.level*0.1) * (0.7+Math.random()*0.6) * (S.density==='rush' ? 0.6 : 1);
@@ -301,10 +313,16 @@ function update(dt){
     if (!c.done && c.s>passAt) {
       c.done=true; S.passed++;
       let pts=10;
-      if (c.type!=='car') { pts = c.late?10:TYPES[c.type].bonus; beep(1040,.12); }
+      if (c.type!=='car') { pts = c.late?10:TYPES[c.type].bonus; beep(1040,.12); if (!c.late) S.lvlEm++; }
       S.score+=pts;
       const lvl=1+Math.floor(S.passed/15);
-      if (lvl>S.level) { S.level=lvl; S.score+=50; note('שלב '+lvl+' הושלם! בונוס 50 · התנועה מתגברת'); beep(880,.2,'triangle'); }
+      if (lvl>S.level) {
+        const m=missionKind(S.level), ok=missionDone(m);
+        if (m!=='pass') { if (ok){ S.score+=40; note('משימה הושלמה! בונוס 40'); } else note('משימה לא הושלמה'); }
+        S.level=lvl; S.score+=50; S.lvlCrashes=0; S.lvlEm=0;
+        setTimeout(()=>{ if (S.running) note('שלב '+lvl+' הושלם! בונוס 50 · '+missionText()); }, 2600);
+        beep(880,.2,'triangle');
+      }
     }
   }
   if (S.mode!=='roundabout') collide(0); else collide(1);
@@ -325,12 +343,22 @@ function collide(){
     if (Math.hypot(a.x-b.x,a.y-b.y)>=12) continue;
     a.wreck=b.wreck=4; a.done=b.done=true;
     S.crashes++; S.score=Math.max(0,S.score-25); beep(140,.3,'sawtooth');
-    S.flash=0.45; note('תאונה! ‎-25 נקודות');
+    S.flash=0.45; note('תאונה! ‎-25 נקודות'); S.lvlCrashes++;
+    for (let k=0;k<12;k++) S.fx.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:6,vx:(Math.random()-.5)*110,vy:(Math.random()-.5)*110,vz:20+Math.random()*30,life:.9,color:k%3?'#cfe9f5':'#7fb8d6'});
     S.pops.push({x:(a.x+b.x)/2, y:(a.y+b.y)/2-6, life:1.6, text:'💥 תאונה! -25'});
     for (let k=0;k<14;k++) S.fx.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:6,vx:(Math.random()-.5)*90,vy:(Math.random()-.5)*90,vz:(Math.random()-.3)*40,life:.5});
   }
 }
 function note(t){ S.note=t; S.noteT=2.5; }
+// missions rotate every level: 0 = pass cars only, 1 = no crashes this level, 2 = pass 2 emergency vehicles
+function missionKind(lvl){ return ['pass','clean','emerg'][(lvl-1)%3]; }
+function missionDone(k){ return k==='clean' ? S.lvlCrashes===0 : k==='emerg' ? S.lvlEm>=2 : true; }
+function missionText(){
+  const k=missionKind(S.level), left=MISSION-S.passed%MISSION;
+  if (k==='clean') return `משימה: בלי תאונות (עבור ${left})`;
+  if (k==='emerg') return `משימה: עבור 2 רכבי חירום (יש ${Math.min(2,S.lvlEm)})`;
+  return `משימה: עבור ${left} רכבים`;
+}
 
 function gameOver(){
   S.running=false; S.over=true;
@@ -632,7 +660,7 @@ function render(){
     cx.shadowBlur=0;
   }
   for (const p of S.fx){
-    cx.fillStyle=p.smoke?`rgba(120,126,136,${Math.max(0,p.life)*0.7})`:'#ffd166';
+    cx.fillStyle=p.color || (p.smoke?`rgba(120,126,136,${Math.max(0,p.life)*0.7})`:'#ffd166');
     const s=(p.smoke?2.4:1.4)*sc;
     cx.fillRect(X(p.x),Y(p.y),Math.max(1,s),Math.max(1,s));
   }
@@ -858,6 +886,9 @@ function showStats(){
   $('stats').classList.remove('hidden');
 }
 $('home-stats').onclick=showStats;
+function closeSplash(){ const s=$('splash'); if(!s) return; s.style.opacity=0; setTimeout(()=>s.remove(),450); }
+setTimeout(closeSplash, 2100);
+$('splash').onclick=closeSplash;
 function setDensity(v){
   try { localStorage.setItem('density', v); } catch {}
   $('densNormal').classList.toggle('on', v==='normal');
@@ -895,7 +926,7 @@ function syncUI(){
   $('hLevel').textContent='שלב: '+S.level;
   $('hCrash').textContent=`תאונות: ${S.crashes}/${MAX_CRASHES}`;
   $('hBest').textContent='שיא: '+Math.max(S.best,S.score);
-  $('hMission').textContent=`משימה: עבור ${15-S.passed%15} רכבים`;
+  $('hMission').textContent=missionText();
   const em=S.cars.find(c=>c.type!=='car'&&!c.done);
   const text=S.noteT>0?S.note:em?`🚨 ${TYPES[em.type].name} מכיוון ${NAMES[em.dir]} – פנו לו נתיב!`:'';
   $('banner').textContent=text; $('banner').style.display=text?'block':'none';

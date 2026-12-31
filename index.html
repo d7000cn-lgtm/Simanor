@@ -47,6 +47,11 @@ button.on{background:#2f5f99;border-color:#14283f #9ecaff #9ecaff #14283f}
 .tl-lamp.yellow{--lc:#ffd84a;--ld:#7a5a10}
 .tl-lamp.green{--lc:#4ef08f;--ld:#14653a}
 .tl-help{font-size:12px;margin:0}
+.tjbtn{margin-top:4px}
+#statsText{white-space:pre-line}
+.seg{display:flex;gap:6px;justify-content:center;margin-top:4px}
+.seg button{opacity:.55;min-width:0;padding:8px 12px}
+.seg button.on{opacity:1;box-shadow:inset 0 0 0 2px #7dd3fc}
 @media (orientation:landscape){
  .app{flex-direction:row}
  .panel{width:clamp(280px,38vw,460px);overflow-y:auto}
@@ -84,6 +89,11 @@ button.on{background:#2f5f99;border-color:#14283f #9ecaff #9ecaff #14283f}
   <button class="tl-lamp green" id="home-stats" aria-label="הישגים של המשחק האחרון"><span>הישגים</span></button>
  </div>
  <p class="tl-help">אדום: צומת · צהוב: כיכר · ירוק: הישגים</p>
+ <button class="tjbtn" data-mode="tjunction">צומת T (שלושה כיוונים)</button>
+ <div class="seg" role="group" aria-label="רמת תנועה">
+  <button id="densNormal" class="on">תנועה רגילה</button>
+  <button id="densRush">שעות שיא</button>
+ </div>
   <button id="bResume" hidden>המשך משחק</button>
 </div></div>
 <div class="overlay hidden" id="stats"><div class="modal">
@@ -103,6 +113,8 @@ window.addEventListener('error',function(e){
 'use strict';
 const $ = id => document.getElementById(id);
 const DIRS = ['N','E','S','W'];
+function activeDirs(){ return S && S.mode==='tjunction' ? ['E','S','W'] : DIRS; }
+function readDensity(){ try { return localStorage.getItem('density')==='rush' ? 'rush' : 'normal'; } catch { return 'normal'; } }
 const NAMES = {N:'צפון',E:'מזרח',S:'דרום',W:'מערב'};
 const OPP = {N:'S',S:'N',E:'W',W:'E'};
 const MAX_CRASHES = 5, SPAWN = 175, STOP = 44, RING = 26, MISSION = 15;
@@ -127,7 +139,7 @@ function newState(mode){
     sig[d] = {red:!g, yellow:false, green:g, blink:null};
   }
   return {mode, running:false, over:false, dir:'N', score:0, crashes:0, passed:0, level:1,
-          signals:sig, cars:[], fx:[], pops:[], flash:0, t:0, spawn:0.5, nextEm:12, note:'', noteT:0, best:store.get('best-'+mode)};
+          signals:sig, density:readDensity(), cars:[], fx:[], pops:[], flash:0, t:0, spawn:0.5, nextEm:12, note:'', noteT:0, best:store.get('best-'+mode)};
 }
 S = newState('junction');
 
@@ -155,6 +167,14 @@ function bez(p0,p1,p2,p3,t){
 function cubic(p0,p1,p2,p3,n){ const o=[]; for(let i=1;i<=n;i++) o.push(bez(p0,p1,p2,p3,i/n)); return o; }
 function makePath(dir, mode){
   let pts = [], stopAt = SPAWN - STOP, ringFrom = null, ringTo = null, entry = null;
+  if (mode==='tjunction' && dir==='S'){
+    // the T has no north arm, so southbound cars turn right (east) or left (west) at the junction
+    const right = Math.random()<0.5;
+    pts = [{x:14,y:SPAWN},{x:14,y:44}];
+    if (right) pts.push(...cubic({x:14,y:44},{x:14,y:28},{x:28,y:14},{x:44,y:14},8), {x:SPAWN,y:14});
+    else       pts.push(...cubic({x:14,y:44},{x:14,y:24},{x:-24,y:-14},{x:-44,y:-14},10), {x:-SPAWN,y:-14});
+    return {pts, len:lengthOf(pts), stopAt, ringFrom:null, ringTo:null, entry:null};
+  }
   if (mode==='roundabout') {
     const LANE = 14, Ry = Math.sqrt(RING*RING - LANE*LANE);
     const exit = [0,1,3][Math.random()*3|0];          // exit arm, relative to this approach (no U-turns)
@@ -201,7 +221,8 @@ function posAt(path,s){
 
 /* ---------- simulation ---------- */
 function spawnCar(){
-  const dir = DIRS[Math.random()*4|0];
+  const dirs = activeDirs();
+  const dir = dirs[Math.random()*dirs.length|0];
   let type='car';
   if (S.nextEm<=0 && !S.cars.some(c=>c.type!=='car'&&!c.done)) type=['police','ambulance','fire'][Math.random()*3|0];
   const lane = dir;
@@ -254,7 +275,7 @@ function update(dt){
   S.t+=dt; S.noteT-=dt; S.spawn-=dt; S.nextEm-=dt;
   if (S.spawn<=0) {
     spawnCar();
-    S.spawn = Math.max(0.5, 1.2 - S.level*0.1) * (0.7+Math.random()*0.6);
+    S.spawn = Math.max(0.5, 1.2 - S.level*0.1) * (0.7+Math.random()*0.6) * (S.density==='rush' ? 0.6 : 1);
   }
   for (const c of S.cars) {
     if (c.wreck>0) { c.wreck-=dt; c.stopped=true; if (Math.random()<dt*9) S.fx.push({x:c.x,y:c.y,z:8,vx:0,vy:0,vz:18,life:1,smoke:true}); continue; }
@@ -314,7 +335,11 @@ function note(t){ S.note=t; S.noteT=2.5; }
 function gameOver(){
   S.running=false; S.over=true;
   if (S.score>S.best) { S.best=S.score; store.set('best-'+S.mode,S.score); }
-  try { localStorage.setItem('simanor-last', JSON.stringify({mode:S.mode, score:S.score, level:S.level, passed:S.passed, crashes:S.crashes, best:S.best})); } catch {}
+  try {
+    const rec={mode:S.mode, score:S.score, level:S.level, passed:S.passed, crashes:S.crashes, best:S.best, density:S.density, when:Date.now()};
+    localStorage.setItem('simanor-last', JSON.stringify(rec));
+    const hist=JSON.parse(localStorage.getItem('simanor-hist')||'[]'); hist.unshift(rec); localStorage.setItem('simanor-hist', JSON.stringify(hist.slice(0,5)));
+  } catch {}
   openMenu('המשמרת נגמרה', `ניקוד: ${S.score} · שלב: ${S.level} · שיא: ${S.best}`);
 }
 
@@ -472,6 +497,12 @@ function buildStatic(){
     }
   }
 
+  if (S.mode==='tjunction'){
+    R(g,-34,-130,68,96,'#4f9a3f');
+    for (let x=-32;x<34;x+=6) for (let y=-128;y<-36;y+=8) if (hsh(x*3,y*7)>0.5) R(g,x,y,2,2,'#3f8a37');
+    R(g,-38,-130,4,96,'#cfc8b6'); R(g,34,-130,4,96,'#cfc8b6');
+    tree(g,-22,-70,6); tree(g,20,-96,7); bush(g,-24,-40,2);
+  }
   // street trees along the sidewalks
   for (let t=46;t<150;t+=14){
     tree(g,t,36.5,2.3); tree(g,-t,-36.5,2.3); tree(g,-36.5,t,2.3); tree(g,36.5,-t,2.3);
@@ -566,7 +597,7 @@ function nightPass(){
   cx.fillStyle='#ffe39a';
   for (const [x,y] of WIN) cx.fillRect(X(x),Y(y),Math.max(1,Math.round(1.4*sc)),Math.max(1,Math.round(1.4*sc)));
   for (const [x,y] of STREETLIGHTS) glow(cx,X(x),Y(y),14*sc,'rgba(255,214,120,0.9)');
-  for (const d of DIRS){
+  for (const d of activeDirs()){
     const [px,py]=POSTS[d], s=S.signals[d];
     [['red','#ff4a4a',-3.6],['yellow','#ffd23a',0],['green','#3dff8f',3.6]].forEach(([n,col,dy])=>{
       if (lit(s,n)) glow(cx,X(px),Y(py+dy),9*sc,col);
@@ -577,7 +608,7 @@ function nightPass(){
   }
 }
 function drawTags(g){
-  for (const d of DIRS){
+  for (const d of activeDirs()){
     const [px,py]=TAG[d], on=S.dir===d;
     R(g,px-7,py-3.6,14,7.2,on?'#2b6cb8':'#1b2029');
     R(g,px-7,py-3.6,14,0.8,on?'#9ecaff':'#5b6578');
@@ -589,9 +620,17 @@ function drawTags(g){
 function render(){
   cx.clearRect(0,0,W,H);
   cx.drawImage(stat,0,0);
-  for (const d of DIRS) signalHead(cx,d);
+  for (const d of activeDirs()) signalHead(cx,d);
   for (const c of S.cars) if (c.z<6) drawCar(cx,c);
   for (const c of S.cars) if (c.z>=6) drawCar(cx,c);
+  for (const c of S.cars) if (c.type!=='car' && !c.wreck && c.z<6+1e9){
+    const on=Math.floor(S.t*6+ c.s*0.05)%2, px=X(c.x), py=Y(c.y), r=Math.max(1.2,1.7*sc);
+    cx.fillStyle = on ? '#ff3b30' : '#3b82ff';
+    cx.shadowColor=cx.fillStyle; cx.shadowBlur=8*sc;
+    cx.beginPath(); cx.arc(px-r*1.4, py, r, 0, Math.PI*2); cx.fill();
+    cx.beginPath(); cx.arc(px+r*1.4, py, r, 0, Math.PI*2); cx.fill();
+    cx.shadowBlur=0;
+  }
   for (const p of S.fx){
     cx.fillStyle=p.smoke?`rgba(120,126,136,${Math.max(0,p.life)*0.7})`:'#ffd166';
     const s=(p.smoke?2.4:1.4)*sc;
@@ -610,7 +649,7 @@ function render(){
 cv.addEventListener('pointerdown',e=>{
   const r=cv.getBoundingClientRect(), bx=(e.clientX-r.left)/r.width*W, by=(e.clientY-r.top)/r.height*H;
   let best=null, bd=Infinity;
-  for (const d of DIRS) for (const [px,py] of [TAG[d],POSTS[d]]) {
+  for (const d of activeDirs()) for (const [px,py] of [TAG[d],POSTS[d]]) {
     const dist=Math.hypot(X(px)-bx, Y(py)-by);
     if (dist<Math.max(14,10*sc) && dist<bd){ bd=dist; best=d; }
   }
@@ -686,6 +725,7 @@ function dashSVG(){
   <rect x="12" y="52" width="616" height="146" rx="10" fill="none" stroke="#000" stroke-opacity=".45" stroke-width="2"/>
   <rect x="12" y="52" width="616" height="2" fill="#fff" fill-opacity=".18"/>
   <rect x="14" y="170" width="612" height="24" rx="6" fill="#000" fill-opacity=".25"/>
+  ${[160,480].map(x=>`<circle cx="${x}" cy="58" r="18" fill="#030405"/><circle cx="${x}" cy="58" r="15.5" fill="url(#chrome)" stroke="#0b0d10" stroke-width="1.5"/><circle cx="${x}" cy="58" r="11.5" fill="#1a1d24"/><ellipse cx="${x-3}" cy="53" rx="5" ry="2.8" fill="#fff" fill-opacity=".25"/>`).join('')}
   ${rivets}
   <rect x="39" y="84" width="10" height="86" rx="5" fill="#0b0d10"/>
   <rect x="591" y="84" width="10" height="86" rx="5" fill="#0b0d10"/>
@@ -809,12 +849,24 @@ function openMenu(title,msg){
 function pause(){ if (S.running) { S.running=false; openMenu('המשחק מושהה'); } }
 function showStats(){
   let L=null; try { L=JSON.parse(localStorage.getItem('simanor-last')); } catch {}
-  $('statsText').textContent = L
-    ? `מצב: ${L.mode==='roundabout'?'כיכר':'צומת'} · ניקוד: ${L.score} · שלב: ${L.level} · רכבים שעברו: ${L.passed} · תאונות: ${L.crashes} · שיא במצב: ${L.best}`
-    : 'עדיין לא שיחקת.';
+  let H=[]; try { H=JSON.parse(localStorage.getItem('simanor-hist')||'[]'); } catch {}
+  const name={junction:'צומת',roundabout:'כיכר',tjunction:'צומת T'};
+  const line=r=>`${name[r.mode]||r.mode} · ניקוד ${r.score} · שלב ${r.level} · עברו ${r.passed} · תאונות ${r.crashes}${r.density==='rush'?' · שעות שיא':''}`;
+  $('statsText').textContent = H.length
+    ? 'המשחק האחרון: '+line(H[0])+(H.length>1?'\n\nקודמים:\n'+H.slice(1).map(line).join('\n'):'')+'\n\nשיאים: '+['junction','roundabout','tjunction'].filter(m=>store.get('best-'+m)).map(m=>name[m]+' '+store.get('best-'+m)).join(' · ')
+    : (L ? 'המשחק האחרון: '+line(L) : 'עדיין לא שיחקת.');
   $('stats').classList.remove('hidden');
 }
 $('home-stats').onclick=showStats;
+function setDensity(v){
+  try { localStorage.setItem('density', v); } catch {}
+  $('densNormal').classList.toggle('on', v==='normal');
+  $('densRush').classList.toggle('on', v==='rush');
+  if (S) S.density = v;
+}
+$('densNormal').onclick=()=>setDensity('normal');
+$('densRush').onclick=()=>setDensity('rush');
+setDensity(readDensity());
 $('bStatsBack').onclick=()=>$('stats').classList.add('hidden');
 $('bMenu').onclick=pause;
 $('bNight').onclick=()=>{ night=!night; store.set('night',night?1:0); };

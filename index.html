@@ -469,7 +469,7 @@ function house(g,x,y,w,h,v){
   R(g,x+w/2-1.6,y+h-4.6,3.2,4.6,'#5a3b28'); R(g,x+w/2+0.9,y+h-2.4,0.6,0.6,'#f2d26b'); // door
   for (let k=3;k<w-2;k+=6){
     if (Math.abs(k+1.5-w/2)<2.5) continue;
-    R(g,x+k,y+h/2+1.2,3,2.6,'#2a2620'); R(g,x+k+0.4,y+h/2+1.6,2.2,1.8,hsh(x+k,y)>0.45?'#f6e7a8':'#6fa6c4');
+    R(g,x+k,y+h/2+1.2,3,2.6,'#2a2620'); R(g,x+k+0.4,y+h/2+1.6,2.2,1.8,hsh(x+k,y)>0.45?'#f6e7a8':'#6fa6c4'); R(g,x+k+0.4,y+h/2+1.6,0.7,1.8,'rgba(255,255,255,0.3)');
     R(g,x+k-0.4,y+h/2+3.8,3.8,0.5,'#d9cfb8');
     if (hsh(x+k,y)>0.45) WIN.push([x+k+0.2,y+h/2+1.7]);
   }
@@ -479,6 +479,7 @@ function apartment(g,x,y,w,h,v){
   R(g,x-0.6,y-0.6,w+1.2,h+1.2,'#2b2f36');
   R(g,x,y,w,h,wall);
   R(g,x,y,w,1.2,'#8f8474');                                              // parapet
+  R(g,x,y+1.2,w,1.2,'rgba(255,255,255,0.12)');                           // sunlit parapet lip
   R(g,x+2.5,y-1.6,3.6,2.2,'#c9d1da'); R(g,x+2.5,y-1.6,3.6,0.6,'#f0f4f8'); // AC unit
   R(g,x+w-6.5,y-1.2,3.6,1.8,'#b9c2cc');
   C(g,x+w-3,y-3.6,1.9,'#8a6a4a'); C(g,x+w-3,y-3.6,1.9,'rgba(255,255,255,0.12)');   // water tank
@@ -486,6 +487,7 @@ function apartment(g,x,y,w,h,v){
   for (let i=0;i<3;i++) for (let j=0;j<3;j++){
     R(g,x+3.5+i*6.6,y+3.5+j*6.6,3.2,3.2,'#2a2e36');
     R(g,x+4.0+i*6.6,y+4.0+j*6.6,2.4,2.4,'#5b6676');
+    R(g,x+4.0+i*6.6,y+4.0+j*6.6,0.8,2.4,'rgba(255,255,255,0.28)');      // window glint
     R(g,x+3.5+i*6.6,y+6.4+j*6.6,3.2,0.5,'#e8e2d0');              // balcony rail
     if (hsh(x+i,y+j)>0.5) WIN.push([x+3.5+i*6.6+0.8,y+3.5+j*6.6+0.8]);
   }
@@ -511,6 +513,33 @@ function tower(g,x,y,w,h){
   R(g,x+w/2-0.3,y-6,0.6,6,'#cfd6df'); C(g,x+w/2,y-6,0.9,'#ff4a4a');      // antenna
   C(g,x+w/2,y+h/2,1.5,'#ff4a4a');
   WIN.push([x+3,y+3],[x+w-4,y+h-4],[x+w/2,y+3]);
+}
+function office(g,x,y,w,h,v){
+  R(g,x-0.6,y-0.6,w+1.2,h+1.2,'#1e2630');
+  R(g,x,y,w,h,'#2f4b60');
+  R(g,x,y,w,1.4,'#9aa6b2');                                   // roof edge
+  R(g,x+w*0.3,y-1.6,w*0.3,1.6,'#b7c0ca');                     // rooftop unit
+  for (let r=2.4;r<h-3;r+=3.6) for (let q=2;q<w-2.5;q+=3.4){
+    const lit=hsh(x+q,y+r)>0.8;
+    R(g,x+q,y+r,2.6,2.6, lit?'#f3d98b':'#6f9fbf');
+    R(g,x+q,y+r,0.7,2.6,'rgba(255,255,255,0.4)');            // glass reflection
+    if (lit) WIN.push([x+q+1.3,y+r+1.3]);
+  }
+  R(g,x+w-1.4,y,1.4,h,'rgba(0,0,0,0.22)');                    // shaded side
+  R(g,x,y+h-2.6,w,2.6,'#1f2d39');                              // base band
+}
+function cafe(g,x,y,w,h,v){
+  R(g,x-0.6,y-0.6,w+1.2,h+1.2,'#2b2f36');
+  R(g,x,y,w,h,'#e8d6b0');
+  R(g,x,y,w,1.6,'#b8a07a');
+  const fy=y+h*0.3;
+  R(g,x+1,fy,w-2,h*0.5,'#9fd4e8');                             // big glass front
+  R(g,x+1,fy,w-2,0.6,'rgba(255,255,255,0.5)');
+  for (let k=0;k<(w-2)/3;k++) R(g,x+1+k*3,fy-2.5,3,2.5, k%2?'#fff3e0':'#d64541');   // striped awning
+  R(g,x+w/2-1.5,fy-6,3,3.5,'#f2c230');                         // sign
+  for (let k=0;k<(w-6)/5;k++) WIN.push([x+4+k*5, y+h*0.55]);   // lit interior
+  R(g,x+1,y+h-3,w-2,2.4,'#7a5a3a');                            // outdoor deck
+  for (let k=0;k<2;k++) C(g,x+6+k*12,y+h-1.8,1.5,'#fff7e6');   // little umbrellas
 }
 function bush(g,x,y,r){
   C(g,x+0.6,y+0.9,r+0.3,'rgba(10,30,12,0.4)');
@@ -539,6 +568,7 @@ function buildStatic(){
   }
   // sidewalks, then roads on top
   R(g,-38,-400,76,800,'#cfc8b6'); R(g,-400,-38,800,76,'#cfc8b6');
+  for (let t=-400;t<400;t+=6){ R(g,t,-38,0.4,76,'rgba(90,80,60,0.28)'); R(g,-38,t,76,0.4,'rgba(90,80,60,0.28)'); }   // paving joints
   R(g,-34,-400,68,800,'#474c55'); R(g,-400,-34,800,68,'#474c55');
   // road edge lines and curb shading (outside the junction box only)
   for (let t=-400;t<400;t++){
@@ -638,10 +668,13 @@ function buildStatic(){
     // ground shadow falling south-east, then the block itself
     if (v>=0.12) R(g,ox+2.5,oy+2.5,24,24,'rgba(16,36,18,0.35)');
     if (v<0.12) park(g,ox,oy,26,26);
-    else if (v<0.45) house(g,ox+2,oy+2,22,22,k);
-    else if (v<0.7) shop(g,ox+1,oy+1,24,24,k);
-    else if (v<0.9) apartment(g,ox+1,oy+1,24,24,k);
+    else if (v<0.35) house(g,ox+2,oy+2,22,22,k);
+    else if (v<0.5) shop(g,ox+1,oy+1,24,24,k);
+    else if (v<0.62) apartment(g,ox+1,oy+1,24,24,k);
+    else if (v<0.76) office(g,ox+1,oy+1,24,24,k);
+    else if (v<0.88) cafe(g,ox+1,oy+1,24,24,k);
     else tower(g,ox+3,oy+3,20,20);
+    if (v>=0.12) { R(g,ox+1,oy+1,24,0.5,'rgba(255,250,225,0.35)'); R(g,ox+1,oy+1,0.5,24,'rgba(255,250,225,0.22)'); }   // light from the north-west
     // hedges and bushes in the gaps between blocks
     bush(g,ox+27.5,oy+27.5,1.6); bush(g,ox-1.5,oy+27.5,1.3);
     if (hsh(i+qx*9,j+qy*5)>0.5) bush(g,ox+13,oy+27.5,1.2);
@@ -692,6 +725,7 @@ function drawCar(g,c){
   rr(g,x,y,w,h,rad,body);
   AR(0,1,0.72,0.28,'rgba(0,0,0,0.2)',1);                              // lower shade
   AR(0.04,0.92,0.06,0.2,'rgba(255,255,255,0.32)',1);                   // top highlight
+  AR(0.36,0.07,-0.07,0.1,'#1c2b38',0.6); AR(0.36,0.07,0.97,0.1,'#1c2b38',0.6);   // mirrors
   AR(0.3,0.42,0.14,0.72,'#1c2b38',1.2);                                // cabin frame
   AR(0.33,0.36,0.2,0.6,'#7bbfe0',1);                                   // side glass
   AR(0.6,0.1,0.2,0.6,'#a9dcf5',1);                                     // front window
@@ -724,6 +758,8 @@ function drawCar(g,c){
 }
 function nightPass(){
   cx.fillStyle='rgba(12,24,70,0.5)'; cx.fillRect(0,0,W,H);
+  cx.fillStyle='rgba(255,210,120,0.2)';
+  for (const [x,y] of WIN) cx.fillRect(X(x)-2.2*sc,Y(y)-2.2*sc,4.4*sc,4.4*sc);
   cx.fillStyle='#ffe39a';
   for (const [x,y] of WIN) cx.fillRect(X(x),Y(y),Math.max(1,Math.round(1.4*sc)),Math.max(1,Math.round(1.4*sc)));
   for (const [x,y] of STREETLIGHTS) glow(cx,X(x),Y(y),14*sc,'rgba(255,214,120,0.9)');
@@ -734,7 +770,13 @@ function nightPass(){
     });
   }
   for (const c of S.cars) if (c.wreck<=0){
-    glow(cx,X(c.x+c.ux*(c.len/2)),Y(c.y+c.uy*(c.len/2)),9*sc,'rgba(255,248,200,0.9)');
+    const fx=c.x+c.ux*(c.len/2), fy=c.y+c.uy*(c.len/2), nx=-c.uy, ny=c.ux;
+    const ex=fx+c.ux*26, ey=fy+c.uy*26;
+    const gr=cx.createLinearGradient(X(fx),Y(fy),X(ex),Y(ey));
+    gr.addColorStop(0,'rgba(255,250,210,0.55)'); gr.addColorStop(1,'rgba(255,250,210,0)');
+    cx.fillStyle=gr; cx.beginPath(); cx.moveTo(X(fx),Y(fy)); cx.lineTo(X(ex+nx*8),Y(ey+ny*8)); cx.lineTo(X(ex-nx*8),Y(ey-ny*8)); cx.closePath(); cx.fill();
+    glow(cx,X(fx),Y(fy),9*sc,'rgba(255,248,200,0.9)');
+    glow(cx,X(c.x-c.ux*(c.len/2)),Y(c.y-c.uy*(c.len/2)),6*sc,'rgba(255,50,40,0.6)');
   }
 }
 function drawTags(g){

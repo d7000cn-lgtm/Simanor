@@ -21,20 +21,20 @@ html,body{height:100%;overflow:hidden;background:#101318;color:#eef3f8;font-fami
 #dash{width:100%;height:auto;aspect-ratio:640/210;touch-action:manipulation;cursor:pointer;filter:drop-shadow(0 6px 6px rgba(0,0,0,.45))}
 button{font:700 13px system-ui,Arial,sans-serif;color:#eef3f8;background:linear-gradient(#5b626f,#363b45);border:3px solid;border-color:#7b8494 #20242c #20242c #7b8494;border-radius:8px;padding:7px 4px;cursor:pointer;touch-action:manipulation}
 button.on{background:#2f5f99;border-color:#14283f #9ecaff #9ecaff #14283f}
-.tl-house{display:flex;flex-direction:column;justify-content:space-around;align-items:center;gap:4px;padding:6px 4px;background:linear-gradient(#2a2e36,#12151a);border:3px solid #5a6170;border-radius:14px;box-shadow:inset 0 0 0 2px #0a0c0f}
-.tlb{display:block;width:28px;height:28px;border-radius:50%;background:radial-gradient(circle at 34% 28%,#3a3f49 0,#15181e 60%,#07080a 100%);border:3px solid #9aa3b2;box-shadow:0 0 0 2px #05060a,inset 0 3px 4px #000c,0 2px 0 #05060a;position:relative;overflow:hidden}
-.tlb::after{content:"";position:absolute;left:18%;top:12%;width:44%;height:26%;border-radius:50%;background:linear-gradient(#ffffff55,#ffffff00)}
+.tl-house{display:flex;flex-direction:column;justify-content:space-around;align-items:center;gap:4px;padding:6px 4px;background:linear-gradient(#3b414c,#15181e);border:3px solid;border-color:#c4ccd7 #05060a #05060a #c4ccd7;border-radius:14px;box-shadow:inset 0 0 0 2px #0a0c0f,0 3px 0 #05060a}
+.tlb{display:block;width:28px;height:28px;border-radius:50%;background:radial-gradient(circle at 34% 28%,#3a3f49 0,#15181e 60%,#07080a 100%);border:3px solid #9aa3b2;box-shadow:0 0 0 2px #05060a,inset 0 -3px 0 #0008,inset 0 2px 0 #fff2,0 2px 0 #05060a;position:relative;overflow:hidden}
+.tlb::after{content:"";position:absolute;left:18%;top:12%;width:40%;height:24%;border-radius:3px;background:linear-gradient(#ffffff77 0 50%,#ffffff00 50%);box-shadow:inset 0 -2px 0 #0002}
 .tlb.lit{background:radial-gradient(circle at 36% 30%,#fff 0,var(--c) 38%,color-mix(in srgb,var(--c) 45%,#000) 100%);box-shadow:0 0 0 2px #05060a,0 0 14px var(--c),0 0 4px var(--c)}
 .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
 .grid4.five{grid-template-columns:repeat(5,1fr)}
-.signals{display:grid;grid-template-columns:62px repeat(3,1fr);gap:5px;background:#3a404b;border:3px solid;border-color:#69727f #1c2027 #1c2027 #69727f;padding:5px}
-.lever{display:flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(#2e333d,#1b1e25);padding:4px;border:2px solid #0b0d10;border-radius:8px;box-shadow:inset 0 2px 0 #ffffff1c,inset 0 -2px 0 #0008,0 2px 0 #0b0d10}
-.bulb{width:38px;height:38px;border-radius:50%;border:4px solid #11141a;background:var(--c);filter:brightness(.28);padding:0}
+.signals{display:grid;grid-template-columns:62px repeat(3,1fr);gap:5px;background:linear-gradient(#4a515d,#262b33);border:3px solid;border-color:#c4ccd7 #05060a #05060a #c4ccd7;box-shadow:inset 0 0 0 2px #1a1e25,0 3px 0 #05060a;padding:5px}
+.lever{display:flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(#3a404b,#1d2129);padding:4px;border:2px solid;border-color:#aeb7c4 #05060a #05060a #aeb7c4;border-radius:8px;box-shadow:inset 0 2px 0 #ffffff26,inset 0 -2px 0 #0008,0 2px 0 #05060a}
+.bulb{width:38px;height:38px;border-radius:50%;border:4px solid;border-color:#e6ebf2 #3a4150 #3a4150 #e6ebf2;background:var(--c);filter:brightness(.28);padding:0;box-shadow:0 0 0 2px #05060a,inset 0 -4px 0 #0007,inset 0 3px 0 #fff3}
 .bulb.lit{filter:none;box-shadow:0 0 12px var(--c)}
 .track{position:relative;width:34px;height:70px;touch-action:none;cursor:pointer}
 .track::after{content:"";position:absolute;right:-2px;top:6px;bottom:6px;width:5px;background:repeating-linear-gradient(#8c95a3 0 1px,transparent 1px 7px);opacity:.55}
-.track::before{content:"";position:absolute;left:12px;top:4px;bottom:4px;width:10px;border-radius:5px;background:linear-gradient(90deg,#050608,#1b1f27 50%,#070809);border:1px solid #0b0d11;box-shadow:inset 2px 0 3px #000,0 0 0 1px #3a414d}
-.knob{position:absolute;left:3px;width:28px;height:28px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff9 0,var(--c) 28%,#000 100%);border:2px solid #0b0d11;box-shadow:0 4px 0 #0b0d11,0 6px 6px #000a,inset 0 0 0 3px #0003,inset 0 0 0 4px #fff2;transition:top .08s;pointer-events:none}.knob::after{content:"";position:absolute;inset:6px;border-radius:50%;background:repeating-conic-gradient(#0002 0 6deg,#fff1 6deg 12deg)}
+.track::before{content:"";position:absolute;left:12px;top:4px;bottom:4px;width:10px;border-radius:2px;background:repeating-linear-gradient(#1b1f27 0 4px,#0c0e12 4px 8px);border:1px solid #0b0d11;box-shadow:inset 2px 0 0 #000,inset -2px 0 0 #1b1f27,0 0 0 1px #3a414d}
+.knob{position:absolute;left:3px;width:28px;height:28px;border-radius:5px;background:radial-gradient(circle at 35% 30%,#fff9 0,var(--c) 30%,#000 100%);border:2px solid #0b0d11;box-shadow:0 3px 0 #05060a,inset 2px 2px 0 #fff4,inset -2px -2px 0 #0006;transition:top .08s;pointer-events:none}.knob::after{content:"";position:absolute;inset:5px;border-radius:2px;background:repeating-linear-gradient(0deg,#0003 0 2px,#fff1 2px 4px)}
 .overlay{position:fixed;inset:0;background:#090c10e6;display:flex;align-items:center;justify-content:center;padding:14px;z-index:9;overflow:auto}
 .overlay.hidden{display:none}
 .modal{width:min(420px,100%);background:#2a303b;border:4px solid #7aa8de;padding:16px;text-align:center;display:flex;flex-direction:column;gap:10px}
@@ -1010,16 +1010,18 @@ function gaugeSVG(g){
   s+=`<circle cx="${cx}" cy="${cy}" r="${r+9}" fill="url(#chrome)" stroke="#0b0d10" stroke-width="2"/>`;
   s+=`<circle cx="${cx}" cy="${cy}" r="${r+4}" fill="#0c0e12"/>`;
   s+=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#face)"/>`;
+  s+=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#dither)"/>`;
+  s+=`<circle cx="${cx}" cy="${cy}" r="${r+6}" fill="none" stroke="#3b424d" stroke-width="3" shape-rendering="crispEdges"/>`;
   const w=Math.max(3,r*0.1);
   s+=`<path d="${arcPath(cx,cy,r-8,A0,A0+SW*0.5)}" stroke="#3ccf70" stroke-width="${w}" fill="none"/>`;
   s+=`<path d="${arcPath(cx,cy,r-8,A0+SW*0.5,A0+SW*0.75)}" stroke="#f2c230" stroke-width="${w}" fill="none"/>`;
   s+=`<path d="${arcPath(cx,cy,r-8,A0+SW*0.75,A0+SW)}" stroke="#ef4444" stroke-width="${w}" fill="none"/>`;
   for (let i=0;i<=10;i++){
     const a=A0+SW*i/10, [x1,y1]=P(cx,cy,r-12,a), [x2,y2]=P(cx,cy,r-19,a);
-    s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#e8ecf2" stroke-width="${i%5===0?2:1}"/>`;
+    s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#e8ecf2" stroke-width="${i%5===0?2:1}" shape-rendering="crispEdges"/>`;
     if (nums && i%2===0){
       const [tx,ty]=P(cx,cy,r-30,a);
-      s+=`<text x="${tx}" y="${ty}" fill="#eef2f7" font-family="Arial" font-weight="bold" font-size="${Math.round(r*0.17)}" text-anchor="middle" dominant-baseline="central">${Math.round(max*i/10)}</text>`;
+      s+=`<text x="${tx}" y="${ty}" fill="#eef2f7" font-family="'Courier New',monospace" font-weight="bold" font-size="${Math.round(r*0.17)}" text-anchor="middle" dominant-baseline="central">${Math.round(max*i/10)}</text>`;
     }
   }
   s+=`<path d="${arcPath(cx,cy,r*0.72,Math.PI*1.12,Math.PI*1.6)}" stroke="#fff" stroke-opacity=".12" stroke-width="${r*0.14}" fill="none" stroke-linecap="round"/>`;
@@ -1046,6 +1048,9 @@ function dashSVG(){
     <pattern id="haz" width="14" height="8" patternUnits="userSpaceOnUse"><rect width="14" height="8" fill="#e9b800"/><path d="M0 8 L7 0 L11 0 L4 8Z M9 8 L16 0 L20 0 L13 8Z" fill="#141414"/></pattern>
     <radialGradient id="vig" cx=".5" cy=".5" r=".78"><stop offset=".62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".5"/></radialGradient>
     <radialGradient id="ledOn" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="currentColor"/><stop offset="1" stop-color="#000" stop-opacity=".6"/></radialGradient>
+    <pattern id="dither" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="2" height="2" fill="#fff" fill-opacity=".05"/><rect x="2" y="2" width="2" height="2" fill="#fff" fill-opacity=".05"/></pattern>
+    <linearGradient id="frameG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8edf4"/><stop offset=".35" stop-color="#6d7684"/><stop offset=".7" stop-color="#2a2f38"/><stop offset="1" stop-color="#0b0d10"/></linearGradient>
+    <linearGradient id="glare" x1="0" y1="0" x2="1" y2="0.6"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>
   </defs>
   <rect x="4" y="52" width="632" height="162" rx="16" fill="#000" opacity=".6" filter="url(#blur)"/>
   <path d="M176 70 L206 8 L434 8 L464 70 Z" fill="url(#hood)" stroke="#0b0d10" stroke-width="3" stroke-linejoin="round"/>
@@ -1065,7 +1070,10 @@ function dashSVG(){
   ${[160,480].map(x=>`<circle cx="${x}" cy="58" r="18" fill="#030405"/><circle cx="${x}" cy="58" r="15.5" fill="url(#chrome)" stroke="#0b0d10" stroke-width="1.5"/><circle cx="${x}" cy="58" r="11.5" fill="#1a1d24"/><ellipse cx="${x-3}" cy="53" rx="5" ry="2.8" fill="#fff" fill-opacity=".25"/>`).join('')}
   ${[[10,40],[630,40],[10,200],[630,200]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3.5" fill="url(#rivet)" stroke="#0b0d10"/><path d="M${x-2} ${y}h4" stroke="#2a2e35" stroke-width="1"/>`).join('')}
   <rect x="4" y="44" width="632" height="162" rx="16" fill="url(#vig)"/>
-  <rect x="2" y="2" width="636" height="206" rx="10" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="3"/>
+  <rect x="2" y="2" width="636" height="206" rx="10" fill="none" stroke="url(#frameG)" stroke-width="5" stroke-opacity=".9"/>
+  <rect x="5" y="5" width="630" height="200" rx="8" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="2"/>
+  <path d="M10 22 V10 H22" stroke="#c9d1da" stroke-opacity=".5" stroke-width="2" fill="none"/><path d="M630 22 V10 H618" stroke="#c9d1da" stroke-opacity=".5" stroke-width="2" fill="none"/><path d="M10 188 V200 H22" stroke="#c9d1da" stroke-opacity=".5" stroke-width="2" fill="none"/><path d="M630 188 V200 H618" stroke="#c9d1da" stroke-opacity=".5" stroke-width="2" fill="none"/>
+  <path d="M4 44 Q250 36 420 110 L636 96 L636 200 L4 200 Z" fill="url(#glare)"/>
   ${[0,1,2,3,4,5,6,7].map(i=>{const x=72+i*13, c=['#2ee57a','#ffcc22','#ff4a4a','#3d86e6'][i%4]; return `<circle cx="${x}" cy="30" r="3.2" fill="${c}" fill-opacity="${i%3?0.55:0.9}" stroke="#000" stroke-opacity=".6"/>`;}).join('')}
   ${[0,1,2,3,4,5,6,7].map(i=>{const x=486+i*13, c=['#ff4a4a','#ffcc22','#2ee57a','#3d86e6'][i%4]; return `<circle cx="${x}" cy="30" r="3.2" fill="${c}" fill-opacity="${i%3?0.55:0.9}" stroke="#000" stroke-opacity=".6"/>`;}).join('')}
   ${rivets}
@@ -1092,7 +1100,9 @@ function needle(g,value,max){
   const an=ANG(value,max), {cx:x,cy:y,r}=g;
   dc.save(); dc.shadowColor='rgba(0,0,0,0.7)'; dc.shadowBlur=5; dc.shadowOffsetY=2;
   dc.beginPath(); dc.moveTo(x-Math.cos(an)*r*0.16,y-Math.sin(an)*r*0.16); dc.lineTo(x+Math.cos(an)*(r-11),y+Math.sin(an)*(r-11));
-  dc.lineCap='round'; dc.lineWidth=Math.max(2,r*0.07); dc.strokeStyle='#ff5a2a'; dc.stroke(); dc.restore();
+  dc.fillStyle='#ff5a2a'; const NL=r-11+r*0.16;
+  for (let t=0;t<=NL;t+=2){ const px=x-Math.cos(an)*r*0.16+Math.cos(an)*t, py=y-Math.sin(an)*r*0.16+Math.sin(an)*t; dc.fillRect(Math.round(px)-1,Math.round(py)-1,3,3); }
+  dc.restore();
   const hub=dc.createRadialGradient(x-2,y-2,1,x,y,r*0.14); hub.addColorStop(0,'#9aa2ad'); hub.addColorStop(1,'#111');
   dc.beginPath(); dc.arc(x,y,Math.max(4,r*0.11),0,Math.PI*2); dc.fillStyle=hub; dc.fill();
 }
@@ -1111,6 +1121,7 @@ function lampLit(x,y,col,on){
   const halo=dc.createRadialGradient(x,y,8,x,y,26);                  // soft light spilling onto the panel
   halo.addColorStop(0,col+'66'); halo.addColorStop(1,col+'00');
   dc.beginPath(); dc.arc(x,y,26,0,Math.PI*2); dc.fillStyle=halo; dc.fill();
+  dc.fillStyle='#ffffffcc'; dc.fillRect(Math.round(x-7),Math.round(y-7),3,3); dc.fillStyle='#ffffff66'; dc.fillRect(Math.round(x-4),Math.round(y-9),2,2);
   dc.restore();
 }
 function sideKnob(x,on,col){

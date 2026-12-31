@@ -230,7 +230,7 @@ function canEnter(c){
   }
   // never enter while crossing traffic is still inside the junction (clearance after a light change)
   const cross = o => o!==c && o.dir!==c.dir && o.dir!==OPP[c.dir];
-  if (s.blink==='green' || s.green) return !S.cars.some(o=>cross(o) && inBox(o));   // green: only wait for cars already in the box
+  if (s.blink==='green' || s.green) return true;   // green means go: crossing cars are not checked, so simultaneous greens can collide
   if (s.blink==='yellow') return !S.cars.some(o=>cross(o) && (inBox(o) || (!o.stopped && Math.abs(o.x)<52 && Math.abs(o.y)<52)));
   return false;
 }
@@ -253,7 +253,7 @@ function update(dt){
   S.t+=dt; S.noteT-=dt; S.spawn-=dt; S.nextEm-=dt;
   if (S.spawn<=0) {
     spawnCar();
-    S.spawn = Math.max(0.55, 1.6 - S.level*0.12) * (0.7+Math.random()*0.6);
+    S.spawn = Math.max(0.5, 1.2 - S.level*0.1) * (0.7+Math.random()*0.6);
   }
   for (const c of S.cars) {
     if (c.wreck>0) { c.wreck-=dt; c.stopped=true; if (Math.random()<dt*9) S.fx.push({x:c.x,y:c.y,z:8,vx:0,vy:0,vz:18,life:1,smoke:true}); continue; }

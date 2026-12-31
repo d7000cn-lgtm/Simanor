@@ -37,6 +37,15 @@ button.on{background:#2f5f99;border-color:#14283f #9ecaff #9ecaff #14283f}
 .overlay.hidden{display:none}
 .modal{width:min(420px,100%);background:#2a303b;border:4px solid #7aa8de;padding:16px;text-align:center;display:flex;flex-direction:column;gap:10px}
 .modal p{font-size:13px;color:#b7c2d3;line-height:1.5}
+.tl-home{align-self:center;display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px 16px;background:linear-gradient(#3a3f4a,#16191f);border:4px solid #05060a;border-radius:24px;box-shadow:inset 0 2px 0 #fff2,0 6px 0 #05060a,0 10px 14px #0008}
+.tl-lamp{width:96px;height:96px;border-radius:50%;border:4px solid #05060a;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 30%,#fffb 0,var(--lc) 30%,var(--ld) 70%,#050608 100%);box-shadow:inset 0 0 0 3px #0003,0 0 0 3px #3a414d;transition:transform .08s,filter .12s}
+.tl-lamp:hover{filter:brightness(1.15)}
+.tl-lamp:active{transform:scale(.96)}
+.tl-lamp span{font-size:17px;font-weight:900;color:#fffb;text-shadow:0 2px 3px #000c}
+.tl-lamp.red{--lc:#ff5a5d;--ld:#7a1416}
+.tl-lamp.yellow{--lc:#ffd84a;--ld:#7a5a10}
+.tl-lamp.green{--lc:#4ef08f;--ld:#14653a}
+.tl-help{font-size:12px;margin:0}
 @media (orientation:landscape){
  .app{flex-direction:row}
  .panel{width:clamp(280px,38vw,460px);overflow-y:auto}
@@ -68,9 +77,18 @@ button.on{background:#2f5f99;border-color:#14283f #9ecaff #9ecaff #14283f}
 <div class="overlay" id="menu"><div class="modal">
  <h2 id="title">Simanor</h2>
  <p id="msg">נהלו את הרמזורים ושמרו על תנועה זורמת. 5 תאונות – והמשמרת נגמרת.<br>צפון↔דרום ומזרח↔מערב מסונכרנים. רכבי חירום צריכים לעבור מהר!</p>
- <button data-mode="junction">צומת – קלאסי</button>
- <button data-mode="roundabout">כיכר – ירוק: נכנסים בלי לתת זכות קדימה · צהוב: נותנים זכות קדימה · אדום: עוצרים</button>
+ <div class="tl-home" role="group" aria-label="בחירת משחק">
+  <button class="tl-lamp red" data-mode="junction" aria-label="משחק צומת"><span>צומת</span></button>
+  <button class="tl-lamp yellow" data-mode="roundabout" aria-label="משחק כיכר"><span>כיכר</span></button>
+  <button class="tl-lamp green" id="home-stats" aria-label="הישגים של המשחק האחרון"><span>הישגים</span></button>
+ </div>
+ <p class="tl-help">אדום: צומת · צהוב: כיכר · ירוק: הישגים</p>
   <button id="bResume" hidden>המשך משחק</button>
+</div></div>
+<div class="overlay hidden" id="stats"><div class="modal">
+ <h2>המשחק האחרון</h2>
+ <p id="statsText">עדיין לא שיחקת.</p>
+ <button id="bStatsBack">חזרה</button>
 </div></div>
 <script>
 window.addEventListener('error',function(e){
@@ -86,7 +104,7 @@ const $ = id => document.getElementById(id);
 const DIRS = ['N','E','S','W'];
 const NAMES = {N:'צפון',E:'מזרח',S:'דרום',W:'מערב'};
 const OPP = {N:'S',S:'N',E:'W',W:'E'};
-const MAX_CRASHES = 5, SPAWN = 175, STOP = 44, RING = 24, MISSION = 15;
+const MAX_CRASHES = 5, SPAWN = 175, STOP = 44, RING = 26, MISSION = 15;
 const TYPES = {
   car:{len:15,wid:9,h:6,speed:58},
   police:{len:16,wid:9,h:7,speed:80,name:'ניידת משטרה',time:14,bonus:40},
@@ -129,30 +147,43 @@ function beep(f=520,d=0.06,type='square'){
 // base path is for a car arriving from the north, then rotated
 const ROT = {N:0, E:1, S:2, W:3};
 function rot(p,n){ let {x,y,z=0}=p; for(let i=0;i<n;i++) [x,y]=[-y,x]; return {x,y,z}; }
+function bez(p0,p1,p2,p3,t){
+  const u=1-t, a=u*u*u, b=3*u*u*t, c=3*u*t*t, d=t*t*t;
+  return {x:a*p0.x+b*p1.x+c*p2.x+d*p3.x, y:a*p0.y+b*p1.y+c*p2.y+d*p3.y};
+}
+function cubic(p0,p1,p2,p3,n){ const o=[]; for(let i=1;i<=n;i++) o.push(bez(p0,p1,p2,p3,i/n)); return o; }
 function makePath(dir, mode){
-  let pts = [];
-  let stopAt = SPAWN - STOP, ringFrom = null, ringTo = null;
+  let pts = [], stopAt = SPAWN - STOP, ringFrom = null, ringTo = null, entry = null;
   if (mode==='roundabout') {
-    const a0 = Math.atan2(-RING, -10);            // entry point, west half
-    const turns = [0.5, 1, 1.5][Math.random()*3|0]; // right / straight / left (x PI)
-    const enter = {x:RING*Math.cos(a0), y:RING*Math.sin(a0)};
-    pts = [{x:-14,y:-SPAWN},{x:-14,y:-40},enter];
+    const LANE = 14, Ry = Math.sqrt(RING*RING - LANE*LANE);
+    const exit = [0,1,3][Math.random()*3|0];          // exit arm, relative to this approach (no U-turns)
+    const Pin = {x:-LANE, y:-Ry};                     // where the approach lane meets the ring
+    const aIn = Math.atan2(Pin.y, Pin.x);
+    const Tin = {x:Math.sin(aIn), y:-Math.cos(aIn)};  // ring travel direction at Pin
+    const Mout = rot({x:-LANE, y:Ry}, exit);          // where the exit lane leaves the ring
+    const aOut = Math.atan2(Mout.y, Mout.x);
+    const Tout = {x:Math.sin(aOut), y:-Math.cos(aOut)};
+    const delta = ((aIn - aOut) % (Math.PI*2) + Math.PI*2) % (Math.PI*2);   // decreasing angle = ring direction
+    const Oout = rot({x:-LANE, y:40}, exit), Hout = rot({x:0, y:1}, exit);
+    const A = {x:-LANE, y:-44};
+    pts.push({x:-LANE, y:-SPAWN}, A);
+    pts.push(...cubic(A, {x:-LANE, y:-34}, {x:Pin.x - Tin.x*10, y:Pin.y - Tin.y*10}, Pin, 8));
+    const iPin = pts.length - 1;
+    for (let i=1;i<=16;i++){ const a = aIn - delta*i/16; pts.push({x:RING*Math.cos(a), y:RING*Math.sin(a)}); }
+    const iMout = pts.length - 1;
+    pts.push(...cubic(Mout, {x:Mout.x+Tout.x*10, y:Mout.y+Tout.y*10}, {x:Oout.x-Hout.x*12, y:Oout.y-Hout.y*12}, Oout, 8));
+    pts.push(rot({x:-LANE, y:SPAWN}, exit));
+    ringFrom = lengthOf(pts.slice(0, iPin+1));
+    ringTo = lengthOf(pts.slice(0, iMout+1));
     stopAt = SPAWN - STOP - 2;
-    ringFrom = lengthOf(pts);
-    // counter-clockwise on screen = decreasing angle when y points south
-    const sweep = turns*Math.PI - 0.55;
-    for (let i=1;i<=14;i++){ const a=a0 - sweep*i/14; pts.push({x:RING*Math.cos(a), y:RING*Math.sin(a)}); }
-    ringTo = lengthOf(pts);
-    // exit straight out on the outbound lane
-    const q = turns===0.5 ? 3 : turns===1 ? 0 : 1;
-    const outA = rot({x:-14,y:40},q), outB = rot({x:-14,y:SPAWN},q);
-    pts.push(outA, outB);
+    entry = pts[iPin];
   } else {
     const off = -14;
     pts = [{x:off,y:-SPAWN},{x:off,y:SPAWN}];
   }
   pts = pts.map(p=>rot(p,ROT[dir]));
-  return {pts, len:lengthOf(pts), stopAt, ringFrom, ringTo};
+  if (entry) entry = rot(entry, ROT[dir]);
+  return {pts, len:lengthOf(pts), stopAt, ringFrom, ringTo, entry};
 }
 function lengthOf(p){ let l=0; for(let i=1;i<p.length;i++) l+=Math.hypot(p[i].x-p[i-1].x,p[i].y-p[i-1].y); return l; }
 function posAt(path,s){
@@ -187,7 +218,7 @@ const inBox = c => Math.abs(c.x)<34 && Math.abs(c.y)<34 && c.z<6;
 
 // roundabout: entering cars give way to anything already in the ring near their entry point
 function entryClear(c){
-  const e=c.path.pts[2];
+  const e=c.path.entry;
   return !S.cars.some(o=>o!==c && inRing(o) && Math.hypot(o.x-e.x,o.y-e.y)<45);   // ring AND exiting traffic
 }
 function canEnter(c){
@@ -198,10 +229,10 @@ function canEnter(c){
     return false;                                              // red: stop at the line
   }
   // never enter while crossing traffic is still inside the junction (clearance after a light change)
-  const clear=!S.cars.some(o=>o!==c && o.dir!==c.dir && o.dir!==OPP[c.dir] && (inBox(o) || (!o.stopped && Math.abs(o.x)<52 && Math.abs(o.y)<52)));
-  if (s.blink==='green') return clear;
-  if (s.blink==='yellow') return clear;   // caution: only when the box is empty of crossing traffic
-  return s.green && clear;
+  const cross = o => o!==c && o.dir!==c.dir && o.dir!==OPP[c.dir];
+  if (s.blink==='green' || s.green) return !S.cars.some(o=>cross(o) && inBox(o));   // green: only wait for cars already in the box
+  if (s.blink==='yellow') return !S.cars.some(o=>cross(o) && (inBox(o) || (!o.stopped && Math.abs(o.x)<52 && Math.abs(o.y)<52)));
+  return false;
 }
 
 function blockedAhead(c){
@@ -277,6 +308,7 @@ function note(t){ S.note=t; S.noteT=2.5; }
 function gameOver(){
   S.running=false; S.over=true;
   if (S.score>S.best) { S.best=S.score; store.set('best-'+S.mode,S.score); }
+  try { localStorage.setItem('simanor-last', JSON.stringify({mode:S.mode, score:S.score, level:S.level, passed:S.passed, crashes:S.crashes, best:S.best})); } catch {}
   openMenu('המשמרת נגמרה', `ניקוד: ${S.score} · שלב: ${S.level} · שיא: ${S.best}`);
 }
 
@@ -365,6 +397,12 @@ function tower(g,x,y,w,h){
   C(g,x+w/2,y+h/2,1.5,'#ff4a4a');
   WIN.push([x+3,y+3],[x+w-4,y+h-4],[x+w/2,y+3]);
 }
+function bush(g,x,y,r){
+  C(g,x+0.6,y+0.9,r+0.3,'rgba(10,30,12,0.4)');
+  C(g,x,y,r,'#2a5f2c');
+  C(g,x-r*0.3,y-r*0.3,r*0.55,'#4a8f45');
+  C(g,x-r*0.4,y-r*0.4,r*0.2,'#7fc36a');
+}
 function park(g,x,y,w,h){
   R(g,x,y,w,h,'#3f8f3a');
   R(g,x+w/2-0.8,y,1.6,h,'#d8cfb0');
@@ -407,14 +445,25 @@ function buildStatic(){
   R(g,-34,-45,34,2,'#ffffff'); R(g,0,43,34,2,'#ffffff'); R(g,43,-34,2,34,'#ffffff'); R(g,-45,0,2,34,'#ffffff');
 
   if (S.mode==='roundabout'){
-    // grass in the corners of the junction box, so the round ring is what you see
+    // grass in the box corners, so the round ring is what you see
     for (let x=-34;x<34;x+=1) for (let y=-34;y<34;y+=1) if (Math.hypot(x+0.5,y+0.5)>33.5) R(g,x,y,1,1,'#4f9a3f');
-    C(g,0,0,33,'#2a2e35'); C(g,0,0,31.5,'#4a4f58');
-    C(g,0,0,30,'#d6d2c4'); C(g,0,0,28.5,'#4a4f58');
-    C(g,0,0,18.5,'#d6d2c4'); C(g,0,0,17,'#3f8f3a');
-    for (let a=0;a<36;a++){ const an=a/36*Math.PI*2; if (a%2===0) C(g,Math.cos(an)*24.2,Math.sin(an)*24.2,0.7,'#f0e6a0'); }
-    for (let a=0;a<10;a++){ const an=a/10*Math.PI*2; C(g,Math.cos(an)*11,Math.sin(an)*11,1.6,a%2?'#ff7aa8':'#ffd84a'); }
-    tree(g,0,0,4.5);
+    C(g,0,0,RING+6.5,'#d8d2c2');                    // outer kerb
+    C(g,0,0,RING+5.5,'#474c55');                    // asphalt ring
+    C(g,0,0,RING-5.6,'#d8d2c2');                    // inner kerb
+    C(g,0,0,RING-6.8,'#3f8f3a');                    // island grass
+    C(g,0,0,RING-9,'#4f9a3f');
+    for (let a=0;a<72;a++){ const an=a/72*Math.PI*2; if (a%2===0) C(g,Math.cos(an)*RING,Math.sin(an)*RING,0.55,'#f0e6a0'); }
+    for (let a=0;a<12;a++){ const an=a/12*Math.PI*2; C(g,Math.cos(an)*12.5,Math.sin(an)*12.5,1.4,a%2?'#ff7aa8':'#ffd84a'); }
+    tree(g,0,0,5);
+    // give-way triangles at each arm, pointing into the ring
+    for (let k=0;k<4;k++){
+      const p=rot({x:-14,y:-RING*0.84},k);
+      const inward=rot({x:0,y:1},k);
+      for (let t=0;t<3;t++){
+        const w=3.2-t*1.0, cx=p.x+inward.x*t*1.2, cy=p.y+inward.y*t*1.2;
+        R(g,cx-w/2,cy-w/2,w,w,'#f7f5ee');
+      }
+    }
   }
 
   // street trees along the sidewalks
@@ -426,11 +475,16 @@ function buildStatic(){
     const ox = qx>0 ? 42+i*30 : -(42+i*30+26);
     const oy = qy>0 ? 42+j*30 : -(42+j*30+26);
     const v=hsh(qx*7+i*13, qy*11+j*17), k=hsh(i+qx*31, j+qy*57);
+    // ground shadow falling south-east, then the block itself
+    if (v>=0.12) R(g,ox+2.5,oy+2.5,24,24,'rgba(16,36,18,0.35)');
     if (v<0.12) park(g,ox,oy,26,26);
     else if (v<0.45) house(g,ox+2,oy+2,22,22,k);
     else if (v<0.7) shop(g,ox+1,oy+1,24,24,k);
     else if (v<0.9) apartment(g,ox+1,oy+1,24,24,k);
     else tower(g,ox+3,oy+3,20,20);
+    // hedges and bushes in the gaps between blocks
+    bush(g,ox+27.5,oy+27.5,1.6); bush(g,ox-1.5,oy+27.5,1.3);
+    if (hsh(i+qx*9,j+qy*5)>0.5) bush(g,ox+13,oy+27.5,1.2);
   }
 }
 
@@ -730,6 +784,15 @@ function openMenu(title,msg){
   $('menu').classList.remove('hidden');
 }
 function pause(){ if (S.running) { S.running=false; openMenu('המשחק מושהה'); } }
+function showStats(){
+  let L=null; try { L=JSON.parse(localStorage.getItem('simanor-last')); } catch {}
+  $('statsText').textContent = L
+    ? `מצב: ${L.mode==='roundabout'?'כיכר':'צומת'} · ניקוד: ${L.score} · שלב: ${L.level} · רכבים שעברו: ${L.passed} · תאונות: ${L.crashes} · שיא במצב: ${L.best}`
+    : 'עדיין לא שיחקת.';
+  $('stats').classList.remove('hidden');
+}
+$('home-stats').onclick=showStats;
+$('bStatsBack').onclick=()=>$('stats').classList.add('hidden');
 $('bMenu').onclick=pause;
 $('bNight').onclick=()=>{ night=!night; store.set('night',night?1:0); };
 $('bResume').onclick=()=>{ S.running=true; $('menu').classList.add('hidden'); };

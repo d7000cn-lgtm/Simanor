@@ -147,7 +147,7 @@ function newState(mode){
     sig[d] = {red:!g, yellow:false, green:g, blink:null};
   }
   return {mode, running:false, over:false, dir:'N', score:0, crashes:0, passed:0, level:1,
-          signals:sig, density:readDensity(), lvlCrashes:0, lvlEm:0, cars:[], fx:[], pops:[], flash:0, t:0, spawn:0.5, nextEm:12, note:'', noteT:0, best:store.get('best-'+mode)};
+          signals:sig, density:readDensity(), lvlCrashes:0, lvlEm:0, lvlCount:0, lvlType:{police:0,ambulance:0,fire:0}, lvlStart:0, mission:makeMission(1), cars:[], fx:[], pops:[], flash:0, t:0, spawn:0.5, nextEm:12, note:'', noteT:0, best:store.get('best-'+mode)};
 }
 S = newState('junction');
 
@@ -314,14 +314,16 @@ function update(dt){
     const passAt = st===null ? SPAWN+20 : st+2*STOP;
     if (!c.done && c.s>passAt) {
       c.done=true; S.passed++;
+      const M=S.mission;
+      if (!M.limit || S.t-S.lvlStart<=M.limit) { S.lvlCount++; if (c.type in S.lvlType && !c.late) S.lvlType[c.type]++; }
       let pts=10;
       if (c.type!=='car') { pts = c.late?10:TYPES[c.type].bonus; beep(1040,.12); if (!c.late) S.lvlEm++; }
       S.score+=pts;
       const lvl=1+Math.floor(S.passed/15);
       if (lvl>S.level) {
-        const m=missionKind(S.level), ok=missionDone(m);
-        if (m!=='pass') { if (ok){ S.score+=40; note('משימה הושלמה! בונוס 40'); } else note('משימה לא הושלמה'); }
-        S.level=lvl; S.score+=50; S.lvlCrashes=0; S.lvlEm=0;
+        const ok=missionDone();
+        if (ok){ S.score+=40; note('משימה הושלמה! בונוס 40'); } else note('משימה לא הושלמה');
+        S.level=lvl; S.score+=50; S.lvlCrashes=0; S.lvlEm=0; S.lvlCount=0; S.lvlType={police:0,ambulance:0,fire:0}; S.lvlStart=S.t; S.mission=makeMission(lvl);
         setTimeout(()=>{ if (S.running) note('שלב '+lvl+' הושלם! בונוס 50 · '+missionText()); }, 2600);
         beep(880,.2,'triangle');
       }
@@ -369,13 +371,34 @@ function collide(){
 }
 function note(t){ S.note=t; S.noteT=2.5; }
 // missions rotate every level: 0 = pass cars only, 1 = no crashes this level, 2 = pass 2 emergency vehicles
-function missionKind(lvl){ return ['pass','clean','emerg'][(lvl-1)%3]; }
-function missionDone(k){ return k==='clean' ? S.lvlCrashes===0 : k==='emerg' ? S.lvlEm>=2 : true; }
+// missions rotate every level and get harder: target counts grow, vehicle-type and time limits tighten
+function makeMission(lvl){
+  const kinds=['pass','time','clean','vtype','emerg'];
+  const kind=kinds[(lvl-1)%kinds.length];
+  const types=['police','ambulance','fire'];
+  const m={kind, need:Math.min(12,6+lvl), limit:0, type:null};
+  if (kind==='time'){ m.need=Math.min(12,5+Math.floor(lvl/2)); m.limit=Math.max(22,62-4*lvl); }
+  if (kind==='vtype'){ m.type=types[lvl%3]; m.need=Math.min(2,1+Math.floor(lvl/5)); }
+  if (kind==='emerg'){ m.need=2; }
+  return m;
+}
+function missionDone(){
+  const M=S.mission;
+  if (M.kind==='clean') return S.lvlCount>=M.need && S.lvlCrashes===0;
+  if (M.kind==='emerg') return S.lvlEm>=M.need;
+  if (M.kind==='vtype') return (S.lvlType[M.type]||0)>=M.need;
+  return S.lvlCount>=M.need;      // pass and time (time counts only inside its limit)
+}
 function missionText(){
-  const k=missionKind(S.level), left=MISSION-S.passed%MISSION;
-  if (k==='clean') return `משימה: בלי תאונות (עבור ${left})`;
-  if (k==='emerg') return `משימה: עבור 2 רכבי חירום (יש ${Math.min(2,S.lvlEm)})`;
-  return `משימה: עבור ${left} רכבים`;
+  const M=S.mission, n=M.need;
+  if (M.kind==='time'){
+    const left=Math.max(0,Math.ceil(M.limit-(S.t-S.lvlStart)));
+    return `משימה: עבור ${n} רכבים תוך ${M.limit} שניות (${Math.min(n,S.lvlCount)}/${n}, נשארו ${left})`;
+  }
+  if (M.kind==='clean') return `משימה: בלי תאונות, עבור ${n} רכבים (${Math.min(n,S.lvlCount)}/${n})`;
+  if (M.kind==='vtype') return `משימה: עבור ${n} ${TYPES[M.type].name} (${Math.min(n,S.lvlType[M.type]||0)}/${n})`;
+  if (M.kind==='emerg') return `משימה: עבור ${n} רכבי חירום (${Math.min(n,S.lvlEm)}/${n})`;
+  return `משימה: עבור ${n} רכבים (${Math.min(n,S.lvlCount)}/${n})`;
 }
 
 function gameOver(){
@@ -897,8 +920,8 @@ function drawDash(){
   dc.drawImage(base,0,0);
   const stopped=S.cars.filter(c=>c.stopped), lane=stopped.filter(c=>c.dir===S.dir).length;
   const em=S.cars.find(c=>c.type!=='car'&&!c.done);
-  const vals={junction:stopped.length, lane, emerg:em?Math.max(0,em.left):0, crash:S.crashes, mission:S.passed%MISSION};
-  const maxes={junction:20, lane:10, emerg:em?TYPES[em.type].time:1, crash:MAX_CRASHES, mission:MISSION};
+  const vals={junction:stopped.length, lane, emerg:em?Math.max(0,em.left):0, crash:S.crashes, mission:S.lvlCount};
+  const maxes={junction:20, lane:10, emerg:em?TYPES[em.type].time:1, crash:MAX_CRASHES, mission:S.mission.need};
   for (const g of GAUGES){ needle(g,vals[g.key],maxes[g.key]); if (g.r>=30) digital(g,vals[g.key]); }
   const s=S.signals[S.dir];
   lampLit(160,58,'#2ee57a',!!lit(s,'green'));
